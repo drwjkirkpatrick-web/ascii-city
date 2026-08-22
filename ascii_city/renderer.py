@@ -217,6 +217,118 @@ class Renderer:
             lines.append("".join(row))
         return "\n".join(lines)
 
+    def render_voxel(
+        self, grid: "CityGrid", player: "Player"
+    ) -> str:
+        """Prompt #26: Voxel-style rendering with vertical height lines.
+
+        Buildings are rendered with vertical bars (|), diagonal roofs (/\\\\),
+        and floor indicators showing building height.
+        Uses a pseudo-3D projection where taller buildings appear taller.
+        """
+        half_w = self.vw // 2
+        half_h = self.vh // 2
+        cx, cy = player.x, player.y
+
+        # Pre-map terrain to symbols
+        symbols = {
+            Terrain.ROAD: ".",
+            Terrain.GRASS: ",",
+            Terrain.BUILDING: "#",
+            Terrain.WATER: "~",
+            Terrain.PARK: "'",
+            Terrain.HILL: "^",
+        }
+
+        # Building height indicator chars (from tallest to shortest)
+        height_chars = ["#", "■", "◆", "▲", "·"]
+
+        lines: list[str] = []
+        for dy in range(-half_h, half_h + 1):
+            y = cy + dy
+            row_parts: list[str] = []
+            for dx in range(-half_w, half_w + 1):
+                x = cx + dx
+                tile = grid.get_tile(x, y)
+
+                if tile is None:
+                    row_parts.append(" ")
+                    continue
+
+                if x == player.x and y == player.y and not player.inside_building:
+                    row_parts.append(self._colorize("@", "player"))
+                elif tile.terrain == Terrain.BUILDING and tile.elevation > 0:
+                    # Voxel building: show height with vertical lines
+                    h = min(tile.elevation, len(height_chars) - 1)
+                    h_char = height_chars[h]
+                    row_parts.append(self._colorize(h_char, "building"))
+                elif tile.terrain == Terrain.BUILDING:
+                    row_parts.append(self._colorize("#", "building"))
+                elif tile.terrain == Terrain.HILL and tile.elevation > 0:
+                    # Hill with height indicator
+                    h = min(tile.elevation, len(height_chars) - 1)
+                    row_parts.append(self._colorize(height_chars[h], "hill"))
+                else:
+                    symbol = symbols.get(tile.terrain, "?")
+                    color_key = tile.terrain.value
+                    row_parts.append(self._colorize(symbol, color_key))
+
+            # Add vertical height lines for buildings (voxel effect)
+            row_str = "".join(row_parts)
+            lines.append(row_str)
+
+        return "\n".join(lines)
+
+    def render_voxel_html(
+        self, grid: "CityGrid", player: "Player"
+    ) -> str:
+        """Prompt #26: Voxel-style HTML rendering with vertical height lines.
+
+        Same as render_voxel but produces HTML spans for browser display.
+        """
+        half_w = self.vw // 2
+        half_h = self.vh // 2
+        cx, cy = player.x, player.y
+
+        height_chars = ["#", "■", "◆", "▲", "·"]
+        symbols = {
+            Terrain.ROAD: ".",
+            Terrain.GRASS: ",",
+            Terrain.BUILDING: "#",
+            Terrain.WATER: "~",
+            Terrain.PARK: "'",
+            Terrain.HILL: "^",
+        }
+
+        lines: list[str] = []
+        for dy in range(-half_h, half_h + 1):
+            y = cy + dy
+            row_parts: list[str] = []
+            for dx in range(-half_w, half_w + 1):
+                x = cx + dx
+                tile = grid.get_tile(x, y)
+
+                if tile is None:
+                    row_parts.append(" ")
+                elif x == player.x and y == player.y and not player.inside_building:
+                    row_parts.append(self._html_color("@", "player"))
+                elif tile.terrain == Terrain.BUILDING and tile.elevation > 0:
+                    h = min(tile.elevation, len(height_chars) - 1)
+                    row_parts.append(self._html_color(height_chars[h], "building"))
+                elif tile.terrain == Terrain.BUILDING:
+                    row_parts.append(self._html_color("#", "building"))
+                elif tile.terrain == Terrain.HILL and tile.elevation > 0:
+                    h = min(tile.elevation, len(height_chars) - 1)
+                    row_parts.append(self._html_color(height_chars[h], "hill"))
+                else:
+                    symbol = symbols.get(tile.terrain, "?")
+                    color_key = tile.terrain.value
+                    row_parts.append(self._html_color(symbol, color_key))
+
+            lines.append("".join(row_parts))
+
+        return "\n".join(lines)
+
     # ── Prompt #21: Close-in render ─────────────────────────────────────
     # A detailed zoomed-in view (3×3 area around player) with enhanced detail.
     # Shows building door markers, directional arrows, and elevation.

@@ -73,6 +73,7 @@ def save_state(game: Game) -> None:
             "isometric": state.isometric,
             "close_in_active": state.close_in_active,
             "distance_active": state.distance_active,
+            "voxel_active": state.voxel_active,
         }, f)
 
 
@@ -90,10 +91,11 @@ def load_state() -> Game | None:
             game.player.inside_building = data["inside_building"]
             game.player.building_id = data["building_id"]
             game.player.building_floor = data["building_floor"]
-            game.renderer = type(game.renderer)(width=data["view_w"], height=data["view_h"])
+            game.renderer = type(game.renderer)(width=data["view_w"], height=data["view_h"], color=True)
             game.isometric = data.get("isometric", False)
             game.close_in_active = data.get("close_in_active", False)
             game.distance_active = data.get("distance_active", False)
+            game.voxel_active = data.get("voxel_active", False)
             if data.get("isometric", False):
                 game.camera_angle = "isometric"
             return game
@@ -118,7 +120,7 @@ def run(seed: int = 42, width: int = 30, height: int = 18) -> None:
             print(view)
             print()
             print(game.status())
-            print("(w/a/s/d=move, e=action, x=map, z=close-in, v=distance, /=help, c=camera, q=quit)")
+            print("(w/a/s/d=move, e=action, x=map, z=close-in, v=distance, b=voxel, /=help, c=camera, q=quit)")
 
             key = _getch_key()
 
@@ -146,6 +148,8 @@ def run(seed: int = 42, width: int = 30, height: int = 18) -> None:
                 game.toggle_close_in()
             elif key == "v":
                 game.toggle_distance()
+            elif key == "b":
+                game.toggle_voxel()  # prompt #26
             elif key == "/":
                 game.toggle_help()
             elif key == "c":

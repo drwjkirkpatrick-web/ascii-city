@@ -244,3 +244,102 @@ class TestEfficientRendering:
         elapsed = time.time() - start
         # Should be very fast (under 1 second for 100 renders)
         assert elapsed < 1.0, f"Rendering too slow: {elapsed}s for 100 renders"
+
+
+# ── Prompt #26: Voxel rendering ──────────────────────────────────────
+
+class TestVoxelRendering:
+    def test_toggle_voxel(self):
+        """Prompt #26: Voxel toggle switches render mode."""
+        game = Game(seed=42)
+        assert game.voxel_active is False
+        game.toggle_voxel()
+        assert game.voxel_active is True
+        game.toggle_voxel()
+        assert game.voxel_active is False
+
+    def test_voxel_render_returns_string(self):
+        """Voxel render should produce a string."""
+        game = Game(seed=42)
+        game.toggle_voxel()
+        view = game.render()
+        assert isinstance(view, str)
+        assert len(view) > 0
+
+    def test_voxel_render_shows_player(self):
+        """Voxel render should show the player marker."""
+        game = Game(seed=42)
+        game.toggle_voxel()
+        view = game.render()
+        assert "@" in view
+
+    def test_voxel_shows_buildings(self):
+        """Voxel render should show building tiles."""
+        game = Game(seed=42)
+        # Move player to be near a building
+        if game.buildings:
+            b = game.buildings[0]
+            game.player.x = b.entrance_x
+            game.player.y = b.entrance_y
+        game.toggle_voxel()
+        view = game.render()
+        assert "#" in view
+
+    def test_voxel_render_html(self):
+        """Voxel HTML render should produce colored HTML spans."""
+        game = Game(seed=42)
+        game.renderer.color = True
+        html = game.renderer.render_voxel_html(game.grid, game.player)
+        assert "<span" in html
+
+    def test_voxel_render_no_color(self):
+        """Voxel render without color should be plain ASCII."""
+        game = Game(seed=42)
+        game.renderer.color = False
+        game.toggle_voxel()
+        view = game.render()
+        assert "\033[" not in view
+
+    def test_voxel_uses_height_chars(self):
+        """Voxel render should use height indicator chars for tall buildings."""
+        game = Game(seed=42, width=30, height=18)
+        # Set building elevations and move player near a building
+        for b in game.buildings:
+            for y in range(b.y, b.y + b.height):
+                for x in range(b.x, b.x + b.width):
+                    tile = game.grid.get_tile(x, y)
+                    if tile:
+                        tile.elevation = b.height  # set building height
+        # Move player to be near a building
+        if game.buildings:
+            b = game.buildings[0]
+            game.player.x = b.x + b.width // 2
+            game.player.y = b.y + b.height // 2
+        game.renderer.color = False
+        game.toggle_voxel()
+        view = game.render()
+        # Should contain some height char from the palette
+        height_chars = ["#", "·", "▲", "◆", "■"]
+        assert any(h in view for h in height_chars)
+
+    def test_voxel_toggle_mutually_exclusive_with_distance(self):
+        """Voxel and distance should be independent (both can be off)."""
+        game = Game(seed=42)
+        game.toggle_voxel()
+        assert game.voxel_active is True
+        game.toggle_distance()
+        assert game.distance_active is True
+        # distance takes priority in render dispatch
+        view = game.render()
+        assert "DISTANCE" in view
+
+    def test_voxel_api_toggle(self):
+        """Voxel toggle via API."""
+        from ascii_city.server import app, reset_game
+        app.config['TESTING'] = True
+        reset_game(seed=42)
+        with app.test_client() as client:
+            resp = client.post('/api/move', json={'action': 'voxel'})
+            assert resp.get_json()['voxel_active'] is True
+            resp = client.post('/api/move', json={'action': 'voxel'})
+            assert resp.get_json()['voxel_active'] is False

@@ -199,6 +199,9 @@ def api_move():
     elif action == "help":
         game.toggle_help()
         moved = True
+    elif action == "voxel":  # prompt #26
+        game.toggle_voxel()
+        moved = True
     elif action == "camera":
         game.toggle_camera_angle()
         moved = True
@@ -222,6 +225,7 @@ def api_move():
         "close_in_active": game.close_in_active,
         "distance_active": game.distance_active,
         "help_active": game.help_active,
+        "voxel_active": game.voxel_active,
     })
 
 
@@ -249,6 +253,7 @@ def api_state():
             "close_in_active": state.close_in_active,
             "distance_active": state.distance_active,
             "help_active": state.help_active,
+            "voxel_active": state.voxel_active,
         })
 
     if request.method == "POST":

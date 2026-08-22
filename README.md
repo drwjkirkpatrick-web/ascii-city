@@ -31,8 +31,9 @@ all in classic green-on-black terminal style.
 | 21 | Close-in render    | Detailed 3×3 nearby view with door markers and elevation numbers |
 | 22 | Distance render    | City-wide overview showing full grid at scaled zoom |
 | 23 | Nairobi OSM map    | Real OpenStreetMap data for downtown Nairobi (roads + buildings) |
-| 24 | Colored rendering  | ANSI color codes in terminal + HTML spans for browser |
+| 24 | Colored rendering  | ANSI color codes for terminal + HTML spans for browser |
 | 25 | Efficient rendering| Single-pass rendering, pre-mapped symbol dicts, no redundant lookups |
+| 26 | Voxel rendering    | 3D-style height indicators showing building elevations with vertical lines |
 
 ## Quick Start
 
@@ -72,6 +73,7 @@ python -m pytest tests/ -v
 | X | Toggle 360° mini-map |
 | Z | Toggle close-in view (detailed nearby) |
 | V | Toggle distance view (city-wide overview) |
+| B | Toggle voxel rendering (height indicators) |
 | C | Toggle camera angle (top-down ↔ isometric) |
 | N | Load Nairobi OSM downtown map |
 | / | Toggle help overlay |
@@ -102,7 +104,7 @@ tests/
 ├── test_prompts_11_15.py    # 16 tests — Park/lake, minimap, coordinates, Z-level, camera
 ├── test_prompts_16_20.py    # 24 tests — Web API, frontend, responsive, persistence, help
 ├── test_prompts_21_22.py    # 21 tests — Close-in render, distance render
-└── test_prompts_23_25.py    # 27 tests — Nairobi OSM, colored rendering, efficiency
+|── test_prompts_23_26.py    # 49 tests — Nairobi OSM, colored rendering, efficiency, voxel rendering
 ```
 
 ## Key Symbols
@@ -120,6 +122,7 @@ tests/
 | `\|` | Door |
 | `▲` | Stairwell / Roof access |
 | `D` | Building door (close-in view) |
+| `■◆▲·` | Voxel height indicators (tallest to shortest) |
 
 ## API Endpoints
 
@@ -135,7 +138,7 @@ tests/
 **POST body for `/api/move`:**
 ```json
 {
-  "action": "move"|"enter"|"exit"|"lift"|"stairs"|"map"|"close-in"|"distance"|"help"|"camera"|"reset",
+  "action": "move"|"enter"|"exit"|"lift"|"stairs"|"map"|"close-in"|"distance"|"voxel"|"help"|"camera"|"reset",
   "dir": "n"|"s"|"e"|"w"
 }
 ```

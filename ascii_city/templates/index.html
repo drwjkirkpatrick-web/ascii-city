@@ -117,7 +117,7 @@
         <div id="status-bar">x: --, y: --, z: -- | Loading...</div>
         <div id="view">Loading city...</div>
         <div id="controls">
-            WASD / Arrow keys: Move | E: Enter/Exit | L: Lift | X: Map | Z: Close-in | V: Distance | C: Camera | N: Nairobi | /: Help | Q: Quit
+            WASD / Arrow keys: Move | E: Enter/Exit | L: Lift | X: Map | Z: Close-in | V: Distance | B: Voxel | C: Camera | N: Nairobi | /: Help | Q: Quit
         </div>
     </div>
 
@@ -148,6 +148,7 @@ ELEVATION
 EXPLORATION
   X        Toggle 360° mini-map
   N        Load Nairobi OSM downtown map
+  B        Toggle voxel rendering (height lines)
   C        Toggle camera angle (top-down ↔ isometric)
 
 UI
@@ -190,6 +191,9 @@ Press ESC or click anywhere to close.
                     building_id: gameState.building_id,
                     building_floor: gameState.building_floor,
                     camera_angle: gameState.camera_angle,
+                    close_in_active: gameState.close_in_active,
+                    distance_active: gameState.distance_active,
+                    voxel_active: gameState.voxel_active,
                 }));
             }
 
@@ -332,6 +336,16 @@ Press ESC or click anywhere to close.
                 saveState();
             }
 
+            // Prompt #26: Voxel-style rendering toggle
+            async function toggleVoxel() {
+                await fetchAPI('/api/move', {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'voxel' })
+                });
+                await refresh();
+                saveState();
+            }
+
             // Prompt #23: Load Nairobi map from OpenStreetMap data
             async function loadNairobi() {
                 try {
@@ -397,6 +411,8 @@ Press ESC or click anywhere to close.
                 'Z': toggleCloseIn,
                 'v': toggleDistance,
                 'V': toggleDistance,
+                'b': toggleVoxel,
+                'B': toggleVoxel,
                 '/': (e) => { e.preventDefault(); toggleHelp(); },
                 'Escape': (e) => {
                     e.preventDefault();

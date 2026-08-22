@@ -33,6 +33,7 @@ class GameState:
     distance_active: bool = False  # prompt #22
     mini_map_active: bool = False  # prompt #12
     help_active: bool = False  # prompt #20
+    voxel_active: bool = False  # prompt #26
 
 
 class Game:
@@ -57,6 +58,7 @@ class Game:
         self.close_in_active = False  # prompt #21
         self.distance_active = False  # prompt #22
         self.help_active = False
+        self.voxel_active = False  # prompt #26
         self._find_start_position()
 
     def _find_start_position(self) -> None:
@@ -226,6 +228,10 @@ class Game:
         else:
             self.camera_angle = "top-down"
 
+    def toggle_voxel(self) -> None:
+        """Prompt #26: Toggle voxel-style rendering with height lines."""
+        self.voxel_active = not self.voxel_active
+
     def render(self) -> str:
         """Render the current view."""
         if self.help_active:
@@ -236,6 +242,8 @@ class Game:
             return self.renderer.render_close_in(self.grid, self.player)
         if self.distance_active:  # prompt #22
             return self.renderer.render_distance(self.grid, self.player)
+        if self.voxel_active:  # prompt #26
+            return self.renderer.render_voxel(self.grid, self.player)
         if self.camera_angle == "isometric" and not self.player.inside_building:
             return self.renderer.render_isometric(self.grid, self.player)
         return self.renderer.render(self.grid, self.player)
@@ -294,6 +302,7 @@ Quit:           q
             distance_active=self.distance_active,
             mini_map_active=self.mini_map_active,
             help_active=self.help_active,
+            voxel_active=self.voxel_active,
         )
 
     @classmethod
@@ -312,6 +321,7 @@ Quit:           q
         game.distance_active = state.distance_active
         game.mini_map_active = state.mini_map_active
         game.help_active = state.help_active
+        game.voxel_active = state.voxel_active
         if state.isometric:
             game.camera_angle = "isometric"
         return game
