@@ -9,10 +9,10 @@ in full color in your terminal and browser.
 ## Badges
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Flask](https://img.shields.io/badge/flask-3.0-orange)
-![Tests: 142 passing](https://img.shields.io/badge/tests-142%20passing-brightgreen)
+![Tests: 160 passing](https://img.shields.io/badge/tests-160%20passing-brightgreen)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-## Features (26 Testable Prompts)
+## Features (28 Testable Prompts)
 
 | # | Prompt | Description |
 |---|--------|-------------|
@@ -42,6 +42,8 @@ in full color in your terminal and browser.
 | 24 | Colored rendering  | ANSI color codes for terminal + HTML spans for browser |
 | 25 | Efficient rendering| Single-pass rendering, pre-mapped symbol dicts, no redundant lookups |
 | 26 | Voxel rendering    | 3D-style height indicators showing building elevations with vertical lines |
+| 27 | Animated water     | Flowing water with wave propagation — different characters cycle (~'^^) |
+| 28 | Physics animations | Moving vehicles on roads + boats following water flow + wave simulation |
 
 ## Quick Start
 
@@ -97,11 +99,12 @@ ascii_city/
 ├── grid.py          # #1,#3,#10,#11 — CityGrid, CityTile, Terrain (7 types)
 ├── buildings.py     # #2,#6,#7,#8,#9,#14 — Building, BuildingFloor, place_buildings
 ├── player.py        # #4,#13 — Player, Direction
-├── renderer.py      # #5,#12,#15,#21,#22,#24,#25 — Renderer (all render modes)
-├── game.py          # #1-#25 — Game controller + GameState serialization
+├── renderer.py      # #5,#12,#15,#21,#22,#24,#25,#27,#28 — Renderer (all render modes)
+├── game.py          # #1-#28 — Game controller + GameState serialization
 ├── nairobi.py       # #23 — Nairobi OSM data converter
-├── cli.py           # CLI runner with single-key input + disk state
+|├── cli.py           # CLI runner with single-key input + disk state
 ├── server.py        # Flask web server + REST API routes
+├── animations.py    # #27,#28 — WaveField, Vehicle, Boat, AnimationManager
 ├── data/
 │   └── nairobi_osm.json  # Bundled OSM data for downtown Nairobi
 └── templates/
@@ -112,7 +115,8 @@ tests/
 ├── test_prompts_11_15.py    # 16 tests — Park/lake, minimap, coordinates, Z-level, camera
 ├── test_prompts_16_20.py    # 24 tests — Web API, frontend, responsive, persistence, help
 ├── test_prompts_21_22.py    # 21 tests — Close-in render, distance render
-|├── test_prompts_23_26.py    # 49 tests — Nairobi OSM, colored rendering, efficiency, voxel rendering
+├── test_prompts_23_26.py    # 49 tests — Nairobi OSM, colored rendering, efficiency, voxel rendering
+├── test_prompts_27_28.py    # 18 tests — Animated water, physics-based moving objects
 ```
 
 ## Key Symbols
@@ -131,6 +135,8 @@ tests/
 | `▲` | Stairwell / Roof access |
 | `D` | Building door (close-in view) |
 | `■◆▲·` | Voxel height indicators (tallest to shortest) |
+| `🬐` | Moving vehicle (traffic on roads) |
+| `≈` | Animated boat (floating on water) |
 
 ## API Endpoints
 

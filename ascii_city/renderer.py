@@ -46,6 +46,9 @@ ANSI_COLORS: dict[str, str] = {
     "interior_wall": "\033[37m",  # gray
     "interior_floor": "\033[30m", # black/dark
     "roof_access": "\033[31m",    # red
+    "vehicle": "\033[31m",       # red cars
+    "car": "\033[31m",           # car on road
+    "boat": "\033[34m",          # blue boats
 }
 
 # HTML color names for browser rendering
@@ -64,11 +67,18 @@ HTML_COLORS: dict[str, str] = {
     "interior_wall": "#8b8b8b",
     "interior_floor": "#222222",
     "roof_access": "#ff5555",
+    "vehicle": "#ff5555",       # red cars
+    "car": "#ff5555",           # car on road
+    "boat": "#3a9eff",          # light blue boats
+    "wave": "#3a6ea0",          # wave highlight
 }
 
 
 VIEWPORT_W = 22  # prompt #5: default viewport size (doubled from 11)
 VIEWPORT_H = 14  # doubled from 7
+
+# Animated water frames (Prompt #27: moving ASCII water)
+WATER_FRAMES = ["~", "'", "^"]
 
 
 class Renderer:
@@ -82,6 +92,16 @@ class Renderer:
         self.vw = width
         self.vh = height
         self.color = color  # prompt #24: enable ANSI color
+        self.frame = 0  # prompt #27: animation frame counter
+
+    def _animated_water(self, x: int, y: int) -> str:
+        """Prompt #27: Return animated water symbol cycling by frame and position.
+
+        Creates a flowing water effect by cycling different characters
+        based on frame number and tile coordinates.
+        """
+        idx = (self.frame + x + y) % len(WATER_FRAMES)
+        return WATER_FRAMES[idx]
 
     def _colorize(self, char: str, color_key: str) -> str:
         """Prompt #24: Wrap a character or string with ANSI color codes."""
@@ -92,14 +112,24 @@ class Renderer:
             return f"{ansi_code}{char}{ANSI_RESET}"
         return char
 
-    def render_street(self, grid: "CityGrid", player: "Player") -> str:
+    def render_street(self, grid: "CityGrid", player: "Player",
+                      anim_manager: "AnimationManager | None" = None) -> str:
         """Prompt #5: Render the street-level viewport centered on player.
 
         Optimized: precompute bounds and use direct list accumulation.
+        Prompt #28: overlay animated objects (vehicles, boats) on top of tiles.
         """
         half_w = self.vw // 2
         half_h = self.vh // 2
         cx, cy = player.x, player.y
+
+        # Build a map of animated objects at their grid positions
+        obj_map: dict[tuple[int, int], str] = {}
+        if anim_manager:
+            for obj in anim_manager.vehicles + anim_manager.boats:
+                ogx, ogy = int(round(obj.x)), int(round(obj.y))
+                if abs(ogx - (cx - half_w)) <= self.vw and abs(ogy - (cy - half_h)) <= self.vh:
+                    obj_map[(ogx, ogy)] = self._colorize(obj.symbol, obj.__class__.__name__.lower())
 
         lines: list[str] = []
         for dy in range(-half_h, half_h + 1):
@@ -114,8 +144,13 @@ class Renderer:
                     row_parts.append(self._colorize("@", "player"))
                 elif tile.building_id is not None and tile.terrain == Terrain.BUILDING:
                     row_parts.append(self._colorize("#", "building"))
+                elif (x, y) in obj_map and (x, y) != (player.x, player.y):
+                    row_parts.append(obj_map[(x, y)])
                 else:
-                    symbol = TERRAIN_SYMBOL.get(tile.terrain, "?")
+                    if tile.terrain == Terrain.WATER:
+                        symbol = self._animated_water(x, y)  # prompt #27
+                    else:
+                        symbol = TERRAIN_SYMBOL.get(tile.terrain, "?")
                     color_key = tile.terrain.value
                     row_parts.append(self._colorize(symbol, color_key))
             lines.append("".join(row_parts))
@@ -173,11 +208,15 @@ class Renderer:
             lines.append("".join(row_parts))
         return "\n".join(lines)
 
-    def render(self, grid: "CityGrid", player: "Player") -> str:
-        """Prompt #15: dispatch to street or interior rendering."""
+    def render(self, grid: "CityGrid", player: "Player",
+               anim_manager: "AnimationManager | None" = None) -> str:
+        """Prompt #15: dispatch to street or interior rendering.
+
+        Prompt #28: passes animation manager to street renderer for object overlay.
+        """
         if player.inside_building:
             return self.render_interior(grid, player)
-        return self.render_street(grid, player)
+        return self.render_street(grid, player, anim_manager)
 
     def render_isometric(self, grid: "CityGrid", player: "Player") -> str:
         """Prompt #15: Isometric camera angle using / and \\ for 3D effect.
@@ -211,7 +250,10 @@ class Renderer:
                 elif x == player.x and y == player.y and not player.inside_building:
                     row.append(self._colorize("@", "player"))
                 else:
-                    symbol = iso_symbols.get(tile.terrain, "?")
+                    if tile.terrain == Terrain.WATER:
+                        symbol = self._animated_water(x, y)  # prompt #27
+                    else:
+                        symbol = iso_symbols.get(tile.terrain, "?")
                     color_key = tile.terrain.value
                     row.append(self._colorize(symbol, color_key))
             lines.append("".join(row))
@@ -269,7 +311,10 @@ class Renderer:
                     h = min(tile.elevation, len(height_chars) - 1)
                     row_parts.append(self._colorize(height_chars[h], "hill"))
                 else:
-                    symbol = symbols.get(tile.terrain, "?")
+                    if tile.terrain == Terrain.WATER:
+                        symbol = self._animated_water(x, y)  # prompt #27
+                    else:
+                        symbol = symbols.get(tile.terrain, "?")
                     color_key = tile.terrain.value
                     row_parts.append(self._colorize(symbol, color_key))
 
@@ -321,7 +366,10 @@ class Renderer:
                     h = min(tile.elevation, len(height_chars) - 1)
                     row_parts.append(self._html_color(height_chars[h], "hill"))
                 else:
-                    symbol = symbols.get(tile.terrain, "?")
+                    if tile.terrain == Terrain.WATER:
+                        symbol = self._animated_water(x, y)  # prompt #27
+                    else:
+                        symbol = symbols.get(tile.terrain, "?")
                     color_key = tile.terrain.value
                     row_parts.append(self._html_color(symbol, color_key))
 
@@ -453,7 +501,10 @@ class Renderer:
                 elif tile.building_id is not None and tile.terrain == Terrain.BUILDING:
                     row.append(self._html_color("#", "building"))
                 else:
-                    symbol = TERRAIN_SYMBOL.get(tile.terrain, "?")
+                    if tile.terrain == Terrain.WATER:
+                        symbol = self._animated_water(x, y)  # prompt #27
+                    else:
+                        symbol = TERRAIN_SYMBOL.get(tile.terrain, "?")
                     color_key = tile.terrain.value
                     row.append(self._html_color(symbol, color_key))
             lines.append("".join(row))

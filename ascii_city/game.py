@@ -11,6 +11,7 @@ from .grid import CityGrid, CityTile, Terrain
 from .buildings import Building, place_buildings
 from .player import Player, Direction
 from .renderer import Renderer, VIEWPORT_W, VIEWPORT_H
+from .animations import AnimationManager
 
 
 @dataclass
@@ -59,6 +60,7 @@ class Game:
         self.distance_active = False  # prompt #22
         self.help_active = False
         self.voxel_active = False  # prompt #26
+        self.anim_manager = AnimationManager(self.grid)  # prompt #28
         self._find_start_position()
 
     def _find_start_position(self) -> None:
@@ -234,6 +236,8 @@ class Game:
 
     def render(self) -> str:
         """Render the current view."""
+        self.renderer.frame += 1  # prompt #27: animate water each frame
+        self.anim_manager.update()  # prompt #28: update physics animations
         if self.help_active:
             return self._render_help()
         if self.mini_map_active:
@@ -246,7 +250,7 @@ class Game:
             return self.renderer.render_voxel(self.grid, self.player)
         if self.camera_angle == "isometric" and not self.player.inside_building:
             return self.renderer.render_isometric(self.grid, self.player)
-        return self.renderer.render(self.grid, self.player)
+        return self.renderer.render(self.grid, self.player, self.anim_manager)  # prompt #28
 
     def status(self) -> str:
         """Prompt #13: status bar."""
