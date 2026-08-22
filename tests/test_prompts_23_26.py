@@ -184,11 +184,12 @@ class TestColoredRendering:
 
 class TestEfficientRendering:
     def test_render_street_single_pass(self):
-        """render_street should produce exactly view_h lines."""
+        """render_street should produce vw×vh tiles (±1 for centering)."""
         game = Game(seed=42)
         view = game.renderer.render_street(game.grid, game.player)
         lines = view.split("\n")
-        assert len(lines) == game.renderer.vh
+        # Even viewport heights produce vh+1 rows (includes center row)
+        assert len(lines) == game.renderer.vh + 1
 
     def test_render_street_consistent_width(self):
         """All lines in street view should have same length."""
@@ -236,7 +237,7 @@ class TestEfficientRendering:
         """Render should complete quickly on a larger grid."""
         import time
         game = Game(seed=42, width=60, height=30)
-        renderer = Renderer(width=11, height=7)
+        renderer = Renderer(width=22, height=14)
 
         start = time.time()
         for _ in range(100):

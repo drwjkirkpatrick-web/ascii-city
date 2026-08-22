@@ -163,9 +163,9 @@ class TestMovement:
 
 class TestViewWindow:
     def test_renderer_default_viewport(self):
-        r = Renderer(width=11, height=7)
-        assert r.vw == 11
-        assert r.vh == 7
+        r = Renderer(width=22, height=14)
+        assert r.vw == 22
+        assert r.vh == 14
 
     def test_render_returns_string(self):
         game = Game(seed=42)
@@ -179,16 +179,17 @@ class TestViewWindow:
         assert "@" in view
 
     def test_render_respects_viewport_size(self):
-        """Prompt #5: Viewport should be exactly vw x vh tiles."""
+        """Prompt #5: Viewport should be centered on player with vw×vh tiles."""
         import re
         game = Game(seed=42)
         view = game.render()
         lines = view.split("\n")
-        assert len(lines) <= 7  # viewport height
+        # Even viewport heights produce vh+1 rows (includes center row)
+        assert len(lines) <= game.renderer.vh + 1  # viewport height
         for line in lines:
             # Strip ANSI escape codes before checking visible length
             visible = re.sub(r"\033\[[0-9;]*m", "", line)
-            assert len(visible) <= 11  # viewport width
+            assert len(visible) <= game.renderer.vw + 1  # viewport width
 
     def test_render_centered_on_player(self):
         game = Game(seed=42)

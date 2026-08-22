@@ -12,7 +12,7 @@ all in classic green-on-black terminal style.
 | 2  | Building placement | Rectangular footprints with random width (3-8) and floors (2-5) |
 | 3  | Street network     | Connected road grid at regular intervals |
 | 4  | Character movement | N/S/E/W movement via WASD / arrow keys |
-| 5  | View window        | Fixed 11×7 viewport centered on player |
+| 5  | View window        | Fixed 22×14 viewport centered on player (doubled from 11×7) |
 | 6  | Elevation system   | Multi-floor buildings with z-levels |
 | 7  | Lift/elevator      | Ride lifts between floors inside buildings |
 | 8  | Building interior  | Walls `#`, doors `\|`, floor `.` with unique room layouts |

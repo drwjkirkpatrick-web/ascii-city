@@ -67,8 +67,8 @@ HTML_COLORS: dict[str, str] = {
 }
 
 
-VIEWPORT_W = 11  # prompt #5: default viewport size
-VIEWPORT_H = 7
+VIEWPORT_W = 22  # prompt #5: default viewport size (doubled from 11)
+VIEWPORT_H = 14  # doubled from 7
 
 
 class Renderer:

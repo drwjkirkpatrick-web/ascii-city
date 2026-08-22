@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from .grid import CityGrid, CityTile, Terrain
 from .buildings import Building, place_buildings
 from .player import Player, Direction
-from .renderer import Renderer
+from .renderer import Renderer, VIEWPORT_W, VIEWPORT_H
 
 
 @dataclass
@@ -26,8 +26,8 @@ class GameState:
     inside_building: bool = False
     building_id: int | None = None
     building_floor: int = 0
-    view_w: int = 11
-    view_h: int = 7
+    view_w: int = 22  # doubled from 11
+    view_h: int = 14  # doubled from 7
     isometric: bool = False
     close_in_active: bool = False  # prompt #21
     distance_active: bool = False  # prompt #22
@@ -50,7 +50,7 @@ class Game:
         self.seed = seed
         self.grid = CityGrid(width=width, height=height, seed=seed)
         self.buildings = place_buildings(self.grid, min_buildings=3, seed=seed)
-        self.renderer = Renderer(width=11, height=7, color=True)  # prompt #24
+        self.renderer = Renderer(width=VIEWPORT_W, height=VIEWPORT_H, color=True)  # prompt #24
         self.player = Player()
         self.isometric = False
         self.camera_angle = "top-down"
