@@ -85,6 +85,7 @@ python -m pytest tests/ -v
 | Z | Toggle close-in view (detailed nearby) |
 | V | Toggle distance view (city-wide overview) |
 | B | Toggle voxel rendering (height indicators) |
+| F | Toggle first-person 3D view (120×80 raycasted) |
 | C | Toggle camera angle (top-down ↔ isometric) |
 | N | Load Nairobi OSM downtown map |
 | / | Toggle help overlay |
@@ -100,12 +101,12 @@ ascii_city/
 ├── grid.py          # #1,#3,#10,#11 — CityGrid, CityTile, Terrain (7 types)
 ├── buildings.py     # #2,#6,#7,#8,#9,#14 — Building, BuildingFloor, place_buildings
 ├── player.py        # #4,#13 — Player, Direction
-├── renderer.py      # #5,#12,#15,#21,#22,#24,#25,#27,#28 — Renderer (all render modes)
-├── game.py          # #1-#28 — Game controller + GameState serialization
+├── renderer.py      # #5,#12,#15,#21,#22,#24,#25,#27,#28,#29 — Renderer (all render modes)
+├── game.py          # #1-#29 — Game controller + GameState serialization
 ├── nairobi.py       # #23 — Nairobi OSM data converter
 |├── cli.py           # CLI runner with single-key input + disk state
 ├── server.py        # Flask web server + REST API routes
-│   ├── animations.py    # #27,#28,#29 — WaveField, Vehicle, Boat, AnimationManager + raycasting
+├── animations.py    # #27,#28,#29 — WaveField, Vehicle, Boat, AnimationMana...[truncated]
 ├── data/
 │   └── nairobi_osm.json  # Bundled OSM data for downtown Nairobi
 └── templates/

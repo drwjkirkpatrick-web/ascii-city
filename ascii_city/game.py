@@ -61,7 +61,8 @@ class Game:
         self.distance_active = False  # prompt #22
         self.help_active = False
         self.voxel_active = False  # prompt #26
-        self.first_person_active = False  # prompt #29
+        self.first_person_active = False  # prompt #29 (enter via 'F' key)
+        self._fp_renderer = None  # prompt #29 (created on demand)
         self.anim_manager = AnimationManager(self.grid)  # prompt #28
         self._find_start_position()
 
@@ -205,10 +206,12 @@ class Game:
 
     def toggle_mini_map(self) -> None:
         """Prompt #12: Toggle 360° mini-map view."""
+        self.first_person_active = False  # disable 3D view
         self.mini_map_active = not self.mini_map_active
 
     def toggle_close_in(self) -> None:
         """Prompt #21: Toggle close-in detailed view."""
+        self.first_person_active = False  # disable 3D view
         self.close_in_active = not self.close_in_active
         # Close-in and distance are mutually exclusive
         if self.close_in_active:
@@ -216,6 +219,7 @@ class Game:
 
     def toggle_distance(self) -> None:
         """Prompt #22: Toggle distance/wide overview view."""
+        self.first_person_active = False  # disable 3D view
         self.distance_active = not self.distance_active
         # Close-in and distance are mutually exclusive
         if self.distance_active:
@@ -227,6 +231,7 @@ class Game:
 
     def toggle_camera_angle(self) -> None:
         """Prompt #15: Toggle between top-down and isometric."""
+        self.first_person_active = False  # disable 3D view
         if self.camera_angle == "top-down":
             self.camera_angle = "isometric"
         else:
@@ -234,6 +239,7 @@ class Game:
 
     def toggle_voxel(self) -> None:
         """Prompt #26: Toggle voxel-style rendering with height lines."""
+        self.first_person_active = False  # disable 3D view
         self.voxel_active = not self.voxel_active
 
     def toggle_first_person(self) -> None:
@@ -243,8 +249,8 @@ class Game:
         """
         self.first_person_active = not self.first_person_active
         if self.first_person_active:
-            # Use a larger viewport for immersive 3D
-            self._fp_renderer = Renderer(width=120, height=80, color=True)
+            if not hasattr(self, '_fp_renderer') or self._fp_renderer is None:
+                self._fp_renderer = Renderer(width=120, height=80, color=True)
             self.voxel_active = False
             self.close_in_active = False
             self.distance_active = False

@@ -30,6 +30,7 @@ def get_game() -> Game:
     global _current_game
     if _current_game is None:
         _current_game = Game(seed=GAME_SEED)
+        _current_game.toggle_first_person()  # prompt #29: start in 3D view
     return _current_game
 
 
@@ -37,6 +38,7 @@ def reset_game(seed: int = GAME_SEED) -> Game:
     """Reset the game with a new seed."""
     global _current_game
     _current_game = Game(seed=seed)
+    _current_game.toggle_first_person()  # prompt #29: start in 3D view
     return _current_game
 
 
@@ -74,6 +76,7 @@ def api_city():
         "close_in_active": game.close_in_active,
         "distance_active": game.distance_active,
         "help_active": game.help_active,
+        "first_person_active": game.first_person_active,  # prompt #29
         "view": view,
         "status": status,
         "seed": game.seed,
@@ -106,7 +109,28 @@ def api_view_html():
     game = get_game()
     # Use a colored renderer for this request without mutating the main one
     colored_renderer = Renderer(width=game.renderer.vw, height=game.renderer.vh, color=True)
-    html = colored_renderer.render_html(game.grid, game.player)
+    if game.first_person_active:  # prompt #29
+        fp_renderer = getattr(game, '_fp_renderer', colored_renderer) or colored_renderer
+        html = fp_renderer.render_first_person_html(game.grid, game.player)
+    else:
+        html = colored_renderer.render_html(game.grid, game.player)
+    return jsonify({
+        "html": html,
+        "view": game.render(),
+        "status": game.status(),
+    })
+
+
+@app.route("/api/view_3d")
+def api_view_3d():
+    """Prompt #29: Serve first-person 3D raycast view as colored HTML spans.
+
+    Returns the 3D viewport rendered with distance-based shading,
+    wall heights, and ground rendering.
+    """
+    game = get_game()
+    fp_renderer = getattr(game, '_fp_renderer', None) or game.renderer
+    html = fp_renderer.render_first_person_html(game.grid, game.player)
     return jsonify({
         "html": html,
         "view": game.render(),
@@ -257,6 +281,7 @@ def api_state():
             "distance_active": state.distance_active,
             "help_active": state.help_active,
             "voxel_active": state.voxel_active,
+            "first_person_active": state.first_person_active,
         })
 
     if request.method == "POST":

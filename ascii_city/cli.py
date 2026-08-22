@@ -107,6 +107,9 @@ def load_state() -> Game | None:
 def run(seed: int = 42, width: int = 30, height: int = 18) -> None:
     """Main CLI game loop."""
     game = load_state() or Game(seed=seed, width=width, height=height)
+    # Prompt #29: Start in first-person 3D view by default
+    if not game.first_person_active:
+        game.toggle_first_person()
 
     # Hide cursor
     sys.stdout.write("\033[?25l")

@@ -18,6 +18,8 @@ class TestWebAPI:
         with app.test_client() as client:
             with app.app_context():
                 reset_game(seed=42)
+                # Prompt #29: Disable first-person for classic view tests
+                get_game().toggle_first_person()
             yield client
 
     def test_index_serves_html(self, client):

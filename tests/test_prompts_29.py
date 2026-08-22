@@ -7,20 +7,32 @@ from ascii_city import Game, Renderer
 
 
 class TestFirstPerson3D:
-    def test_first_person_toggles(self):
-        """First-person mode should toggle on/off."""
+    def test_first_person_defaults_inactive(self):
+        """First-person mode should default to inactive on startup."""
         game = Game(seed=42, width=60, height=30)
         assert not game.first_person_active
+        assert game._fp_renderer is None
+
+    def test_toggle_enables_first_person(self):
+        """First-person mode should activate on toggle."""
+        game = Game(seed=42, width=60, height=30)
+        game.toggle_first_person()
+        assert game.first_person_active
+        assert game._fp_renderer is not None
+
+    def test_toggle_disables_first_person(self):
+        """First-person mode should deactivate on second toggle."""
+        game = Game(seed=42, width=60, height=30)
         game.toggle_first_person()
         assert game.first_person_active
         game.toggle_first_person()
         assert not game.first_person_active
+        assert game._fp_renderer is None
 
     def test_first_person_uses_large_viewport(self):
         """First-person should use a 120x80 renderer."""
         game = Game(seed=42, width=60, height=30)
         game.toggle_first_person()
-        assert hasattr(game, '_fp_renderer')
         assert game._fp_renderer is not None
         assert game._fp_renderer.vw == 120
         assert game._fp_renderer.vh == 80
@@ -56,7 +68,6 @@ class TestFirstPerson3D:
         game = Game(seed=42, width=60, height=30)
         game.toggle_first_person()
         view = game.render()
-        # Should have at least one wall-related character
         assert '#' in view or '■' in view or '·' in view
 
     def test_render_first_person_has_ground_chars(self):
@@ -64,13 +75,13 @@ class TestFirstPerson3D:
         game = Game(seed=42, width=60, height=30)
         game.toggle_first_person()
         view = game.render()
-        # Ground shown as dots
         assert '.' in view
 
-    def test_first_person_disabled_clears_other_views(self):
+    def test_first_person_disables_other_views(self):
         """Enabling first-person should disable other view modes."""
         game = Game(seed=42, width=60, height=30)
-        game.toggle_voxel()
+        game.voxel_active = True
+        game.first_person_active = False  # start from top-down
         game.toggle_first_person()
         assert not game.voxel_active
         assert game.first_person_active
@@ -96,7 +107,6 @@ class TestFirstPerson3D:
         """First-person should respect player direction."""
         game = Game(seed=42, width=60, height=30)
         game.toggle_first_person()
-        # Change direction
         game.player.direction = "S"
         view = game.render()
         assert isinstance(view, str)
@@ -133,8 +143,5 @@ class TestFirstPerson3D:
         game = Game(seed=42, width=60, height=30)
         game.toggle_first_person()
         view = game.render()
-        # There should be a variety of wall heights (not all blank)
         lines = view.split('\n')
-        has_walls = any('#' in line or '■' in line for line in lines)
-        # Walls may or may not be visible depending on position, but render should work
         assert len(lines) == 80

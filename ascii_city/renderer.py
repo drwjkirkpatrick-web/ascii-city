@@ -748,3 +748,117 @@ class Renderer:
             lines.append("".join(row_chars))
 
         return "\n".join(lines)
+
+    def render_first_person_html(
+        self,
+        grid: "CityGrid",
+        player: "Player",
+    ) -> str:
+        """Prompt #29: HTML version of the first-person 3D raycast view.
+
+        Same as render_first_person but produces HTML spans with
+        CSS styling for the browser frontend.
+        """
+        import math
+
+        px, py = float(player.x), float(player.y)
+
+        dir_map = {
+            "N": (0.0, -1.0),
+            "S": (0.0, 1.0),
+            "E": (1.0, 0.0),
+            "W": (-1.0, 0.0),
+        }
+        dx, dy = dir_map.get(player.direction, (0.0, -1.0))
+
+        fov = math.pi / 3
+        half_fov = fov / 2
+        max_dist = 200.0
+
+        lines: list[str] = []
+
+        for col in range(self.vw):
+            ray_angle = math.atan2(dy, dx) - half_fov + (col / self.vw) * fov
+            rdx = math.cos(ray_angle)
+            rdy = math.sin(ray_angle)
+
+            map_x, map_y = int(px), int(py)
+            delta_dist_x = abs(1 / rdx) if rdx != 0 else float("inf")
+            delta_dist_y = abs(1 / rdy) if rdy != 0 else float("inf")
+
+            if rdx < 0:
+                step_x = -1
+                side_dist_x = (px - map_x) * delta_dist_x
+            else:
+                step_x = 1
+                side_dist_x = (map_x + 1.0 - px) * delta_dist_x
+
+            if rdy < 0:
+                step_y = -1
+                side_dist_y = (py - map_y) * delta_dist_y
+            else:
+                step_y = 1
+                side_dist_y = (map_y + 1.0 - py) * delta_dist_y
+
+            hit = False
+            side = 0
+            perp_wall_dist = 0.0
+
+            while not hit:
+                if side_dist_x < side_dist_y:
+                    side_dist_x += delta_dist_x
+                    map_x += step_x
+                    side = 0
+                else:
+                    side_dist_y += delta_dist_y
+                    map_y += step_y
+                    side = 1
+
+                tile = grid.get_tile(map_x, map_y)
+                if tile is None:
+                    hit = True
+                    perp_wall_dist = max(side_dist_x, side_dist_y)
+                    break
+
+                if tile.terrain in (Terrain.BUILDING, Terrain.HILL, Terrain.WATER):
+                    hit = True
+                    perp_wall_dist = max(side_dist_x, side_dist_y)
+                    break
+
+            if not hit and perp_wall_dist == 0.0:
+                perp_wall_dist = max_dist
+            if perp_wall_dist <= 0:
+                perp_wall_dist = 0.01
+
+            wall_height = min(int(self.vh / perp_wall_dist), self.vh)
+            shade = max(0.2, 1.0 - (perp_wall_dist / max_dist))
+            wall_top = max(0, (self.vh - wall_height) // 2)
+
+            tile = grid.get_tile(map_x, map_y)
+            wall_terrain = tile.terrain if tile else Terrain.ROAD
+
+            col_chars: list[str] = []
+            for row in range(self.vh):
+                if row < wall_top:
+                    col_chars.append(" ")
+                elif row < wall_top + wall_height:
+                    if side == 1:
+                        shade *= 0.7
+                    if shade < 0.4:
+                        char = "·"
+                    elif shade < 0.7:
+                        char = "■"
+                    else:
+                        char = "#"
+                    col_chars.append(self._html_color(char, wall_terrain.value))
+                else:
+                    ground_dist = row - (wall_top + wall_height)
+                    gshade = max(0.3, 1.0 - (ground_dist / self.vh))
+                    if gshade < 0.5:
+                        col_chars.append(self._html_color("·", "grass"))
+                    else:
+                        col_chars.append(self._html_color(".", "grass"))
+
+            lines.append("".join(col_chars))
+
+        return "\n".join(lines)
