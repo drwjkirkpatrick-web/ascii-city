@@ -4,7 +4,15 @@ A browser-runnable ASCII city exploration game. Walk the streets, enter building
 ride lifts between floors, and discover the city from different camera angles —
 all in classic green-on-black terminal style.
 
-## Features (25 Testable Prompts)
+> **Built for free** on [Laguna-s-2.1](https://hermes.nousresearch.com) as an experiment in AI-assisted coding quality. All 26 prompts implemented, tested, and committed by autonomous coding agents.
+
+## Badges
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+![Flask](https://img.shields.io/badge/flask-3.0-orange)
+![Tests: 142 passing](https://img.shields.io/badge/tests-142%20passing-brightgreen)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+
+## Features (26 Testable Prompts)
 
 | # | Prompt | Description |
 |---|--------|-------------|
@@ -104,7 +112,7 @@ tests/
 ├── test_prompts_11_15.py    # 16 tests — Park/lake, minimap, coordinates, Z-level, camera
 ├── test_prompts_16_20.py    # 24 tests — Web API, frontend, responsive, persistence, help
 ├── test_prompts_21_22.py    # 21 tests — Close-in render, distance render
-|── test_prompts_23_26.py    # 49 tests — Nairobi OSM, colored rendering, efficiency, voxel rendering
+|├── test_prompts_23_26.py    # 49 tests — Nairobi OSM, colored rendering, efficiency, voxel rendering
 ```
 
 ## Key Symbols
