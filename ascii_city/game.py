@@ -1,0 +1,258 @@
+"""Game controller — ties grid, buildings, player, renderer together.
+
+Handles prompts #1-#15 at the logic layer.
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+
+from .grid import CityGrid, CityTile, Terrain
+from .buildings import Building, place_buildings
+from .player import Player, Direction
+from .renderer import Renderer
+
+
+@dataclass
+class GameState:
+    """Serializable game state for persistence (prompts #16, #19)."""
+
+    seed: int = 42
+    grid_width: int = 30
+    grid_height: int = 18
+    player_x: int = 0
+    player_y: int = 0
+    player_z: int = 0
+    inside_building: bool = False
+    building_id: int | None = None
+    building_floor: int = 0
+    view_w: int = 11
+    view_h: int = 7
+    isometric: bool = False
+
+
+class Game:
+    """Main game controller.
+
+    Prompt #1:  City grid
+    Prompt #2:  Building placement
+    Prompt #3:  Street network (in grid)
+    Prompt #4:  Character movement
+    Prompt #5:  View window (in renderer)
+    """
+
+    def __init__(self, seed: int = 42, width: int = 30, height: int = 18) -> None:
+        self.seed = seed
+        self.grid = CityGrid(width=width, height=height, seed=seed)
+        self.buildings = place_buildings(self.grid, min_buildings=3, seed=seed)
+        self.renderer = Renderer(width=11, height=7)
+        self.player = Player()
+        self.isometric = False
+        self.camera_angle = "top-down"
+        self.mini_map_active = False
+        self.help_active = False
+        self._find_start_position()
+
+    def _find_start_position(self) -> None:
+        """Place player at a road intersection near center (prompt #3, #4)."""
+        cx, cy = self.grid.width // 2, self.grid.height // 2
+        # Find nearest road
+        for radius in range(max(self.grid.width, self.grid.height)):
+            for dy in range(-radius, radius + 1):
+                for dx in range(-radius, radius + 1):
+                    x, y = cx + dx, cy + dy
+                    tile = self.grid.get_tile(x, y)
+                    if tile and tile.terrain == Terrain.ROAD:
+                        self.player.x = x
+                        self.player.y = y
+                        return
+        self.player.x = cx
+        self.player.y = cy
+
+    def handle_move(self, direction: Direction) -> bool:
+        """Prompt #4: Move player; returns True if moved."""
+        if self.player.inside_building:
+            return self._move_inside(direction)
+        return self.player.move(self.grid, direction)
+
+    def _move_inside(self, direction: Direction) -> bool:
+        """Prompt #7 + #8: Movement inside building interior."""
+        building = self.grid.buildings.get(self.player.building_id)
+        if not building or self.player.building_floor >= len(building.floors):
+            return False
+
+        floor = building.floors[self.player.building_floor]
+        dx, dy = direction.value
+
+        # Ensure interior position is initialized
+        if not hasattr(self.player, "_int_x"):
+            self.player._int_x = building.interior_width() // 2
+            self.player._int_y = building.interior_height() // 2
+
+        nx = self.player._int_x + dx
+        ny = self.player._int_y + dy
+
+        # Bounds check
+        if nx < 0 or ny < 0 or nx >= building.interior_width() or ny >= building.interior_height():
+            return False
+
+        ch = floor.get(nx, ny)
+        if ch == "#":  # wall
+            return False
+        if ch == " " or ch == "":
+            return False
+
+        # Check for special tiles
+        if ch == "|":  # door — exit building (prompt #8)
+            self.player.exit_building(building.entrance_x, building.entrance_y)
+            return True
+
+        if ch == "@":  # lift (prompt #7)
+            self.player.inside_lift = True
+            self.player._int_x = nx
+            self.player._int_y = ny
+            return True
+
+        if ch == "▲":  # stairwell (prompt #14)
+            # If on top floor, exit to street (roof access)
+            if self.player.building_floor >= len(building.floors) - 1:
+                self.player.exit_building(building.entrance_x, building.entrance_y)
+                return True
+            # Otherwise, go up one floor
+            self.player.building_floor += 1
+            self.player._int_x = nx
+            self.player._int_y = ny
+            return True
+
+        # Normal floor tile
+        self.player._int_x = nx
+        self.player._int_y = ny
+        return True
+
+    def enter_building_at(self, building_id: int) -> bool:
+        """Prompt #8: Player enters a building."""
+        building = self.grid.buildings.get(building_id)
+        if not building:
+            return False
+        self.player.enter_building(building_id)
+        # Set interior position to entrance (center of top wall)
+        self.player._int_x = building.interior_width() // 2
+        self.player._int_y = 1
+        return True
+
+    def check_enter_building(self) -> bool:
+        """Check if player is on a building entrance and enter it."""
+        tile = self.grid.get_tile(self.player.x, self.player.y)
+        if not tile or tile.building_id is None or tile.terrain != Terrain.BUILDING:
+            return False
+        return self.enter_building_at(tile.building_id)
+
+    def exit_lift(self) -> None:
+        """Prompt #7: Exit the lift to street level."""
+        self.player.inside_lift = False
+
+    def toggle_lift_floor(self) -> int | None:
+        """Prompt #7: Ride the lift to a different floor.
+
+        Returns the new floor number, or None if not in a lift.
+        """
+        if not self.player.inside_lift:
+            return None
+        building = self.grid.buildings.get(self.player.building_id)
+        if not building:
+            return None
+        # Cycle through floors
+        new_floor = (self.player.building_floor + 1) % len(building.floors)
+        self.player.building_floor = new_floor
+        return new_floor
+
+    def toggle_mini_map(self) -> None:
+        """Prompt #12: Toggle 360° mini-map view."""
+        self.mini_map_active = not self.mini_map_active
+
+    def toggle_help(self) -> None:
+        """Prompt #20: Toggle help overlay."""
+        self.help_active = not self.help_active
+
+    def toggle_camera_angle(self) -> None:
+        """Prompt #15: Toggle between top-down and isometric."""
+        if self.camera_angle == "top-down":
+            self.camera_angle = "isometric"
+        else:
+            self.camera_angle = "top-down"
+
+    def render(self) -> str:
+        """Render the current view."""
+        if self.help_active:
+            return self._render_help()
+        if self.mini_map_active:
+            return self._render_mini_map()
+        if self.camera_angle == "isometric" and not self.player.inside_building:
+            return self.renderer.render_isometric(self.grid, self.player)
+        return self.renderer.render(self.grid, self.player)
+
+    def status(self) -> str:
+        """Prompt #13: status bar."""
+        return self.player.status(self.grid)
+
+    def _render_help(self) -> str:
+        """Prompt #20: Help overlay."""
+        return """=== ASCII CITY — CONTROLS ===
+Movement:      w (north)  a (west)  s (south)  d (east)
+Enter building: e (on a building tile)
+Exit building:  e (on a door |)
+Lift:           e (enter lift @), then l (call lift / change floor)
+Mini-map:       x
+Help:           /
+Camera angle:   c (toggle top-down / isometric)
+Quit:           q
+============================="""
+
+    def _render_mini_map(self) -> str:
+        """Prompt #12: 360° mini-map."""
+        from .grid import TERRAIN_SYMBOL
+        lines = ["=== MINI-MAP ==="]
+        for y in range(self.grid.height):
+            row = []
+            for x in range(self.grid.width):
+                if x == self.player.x and y == self.player.y and not self.player.inside_building:
+                    row.append("@")
+                else:
+                    tile = self.grid.get_tile(x, y)
+                    row.append(TERRAIN_SYMBOL.get(tile.terrain if tile else None, " "))
+            lines.append("".join(row))
+        lines.append("Legend: @=you  .=road  ,=grass  #=building  ~=water  '=park  ^=hill")
+        return "\n".join(lines)
+
+    def to_state(self) -> GameState:
+        """Prompt #19: Serialize state for persistence."""
+        return GameState(
+            seed=self.seed,
+            grid_width=self.grid.width,
+            grid_height=self.grid.height,
+            player_x=self.player.x,
+            player_y=self.player.y,
+            player_z=self.player.z,
+            inside_building=self.player.inside_building,
+            building_id=self.player.building_id,
+            building_floor=self.player.building_floor,
+            view_w=self.renderer.vw,
+            view_h=self.renderer.vh,
+            isometric=self.isometric,
+        )
+
+    @classmethod
+    def from_state(cls, state: GameState) -> "Game":
+        """Prompt #19: Restore from serialized state."""
+        game = cls(seed=state.seed, width=state.grid_width, height=state.grid_height)
+        game.player.x = state.player_x
+        game.player.y = state.player_y
+        game.player.z = state.player_z
+        game.player.inside_building = state.inside_building
+        game.player.building_id = state.building_id
+        game.player.building_floor = state.building_floor
+        game.renderer = Renderer(width=state.view_w, height=state.view_h)
+        game.isometric = state.isometric
+        if state.isometric:
+            game.camera_angle = "isometric"
+        return game

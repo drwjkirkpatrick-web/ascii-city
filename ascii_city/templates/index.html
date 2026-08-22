@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<!-- Prompt #17: Browser frontend — HTML/CSS/JS client rendering ASCII tiles -->
+<!-- Prompt #18: Responsive rendering — dark theme, green-on-black monospace -->
+<!-- Prompt #19: State persistence via localStorage -->
+<!-- Prompt #20: Help overlay -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASCII City</title>
+    <style>
+        /* Prompt #18: Dark theme, green-on-black terminal aesthetic */
+        :root {
+            --bg-color: #0d0d1a;
+            --text-color: #00ff88;
+            --text-dim: #4a9a4a;
+            --border-color: #2a5a2a;
+            --accent: #00ff88;
+            --help-bg: rgba(0, 20, 0, 0.95);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Courier New', 'Courier New', monospace;
+            font-size: clamp(10px, 2.4vw, 16px);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #game-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: clamp(8px, 2vw, 20px);
+            gap: clamp(4px, 1vw, 10px);
+        }
+
+        #view {
+            /* Prompt #5: Fixed viewport rendered in monospace <pre> */
+            font-family: 'Courier New', 'Courier New', monospace;
+            font-size: clamp(10px, 2.8vw, 20px);
+            line-height: 1;
+            letter-spacing: 0;
+            white-space: pre;
+            font-weight: normal;
+            color: var(--text-color);
+            text-align: center;
+            margin: clamp(8px, 2vw, 20px) auto;
+            padding: clamp(6px, 1.5vw, 12px);
+            background-color: rgba(0, 0, 10, 0.7);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            overflow-wrap: break-word;
+            /* Center content */
+            display: inline-block;
+        }
+
+        #status-bar {
+            font-size: clamp(10px, 2vw, 14px);
+            color: var(--accent);
+            padding: clamp(4px, 1vw, 8px) clamp(8px, 2vw, 12px);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        #controls {
+            color: var(--text-dim);
+            font-size: clamp(9px, 1.8vw, 12px);
+            padding: clamp(4px, 1vw, 8px) clamp(8px, 2vw, 12px);
+        }
+
+        /* Prompt #20: Help overlay */
+        #help-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: var(--help-bg);
+            color: var(--text-color);
+            font-family: 'Courier New', monospace;
+            font-size: clamp(10px, 2vw, 14px);
+            padding: clamp(16px, 4vw, 32px);
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+        }
+
+        #help-overlay.visible {
+            display: block;
+        }
+
+        #help-overlay pre {
+            white-space: pre;
+            line-height: 1.4;
+        }
+
+        /* Prompt #18: Responsive font scaling */
+        @media (max-width: 600px) {
+            #view {
+                font-size: 9px;
+                padding: 4px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="status-bar">x: --, y: --, z: -- | Loading...</div>
+        <div id="view">Loading city...</div>
+        <div id="controls">
+            WASD / Arrow keys: Move | E: Enter/Exit | L: Lift | X: Map | C: Camera | /: Help | Q: Quit
+        </div>
+    </div>
+
+    <!-- Prompt #20: Help overlay -->
+    <div id="help-overlay">
+        <pre>
+=== ASCII CITY — CONTROLS ===
+
+MOVEMENT
+  W / ↑    Move North
+  A / ←    Move West
+  S / ↓    Move South
+  D / →    Move East
+
+BUILDINGS
+  E        Enter building (stand on building tile)
+  E        Exit building (stand on door |)
+
+LIFT (Elevator)
+  E        Enter lift (@)
+  L        Call lift / change floor
+  E        Exit lift to street
+
+ELEVATION
+  E        Use stairwell ▲ to go up floors
+  E        Roof access exits to street
+
+EXPLORATION
+  X        Toggle 360° mini-map
+  C        Toggle camera angle (top-down ↔ isometric)
+
+UI
+  /        Toggle this help overlay
+  ESC      Close dialogs / exit building
+
+  Q        Quit (saves state)
+
+Legend: @=you  .=road  ,=grass  #=building  ~=water  '=park  ^=hill  |=door  ▲=stairs
+
+Press ESC or click anywhere to close.
+        </pre>
+    </div>
+
+    <script>
+        // Prompt #17: JavaScript client
+        // Prompt #18: Responsive rendering
+        // Prompt #19: State persistence via localStorage
+
+        (function() {
+            'use strict';
+
+            const viewEl = document.getElementById('view');
+            const statusEl = document.getElementById('status-bar');
+            const controlsEl = document.getElementById('controls');
+            const helpOverlay = document.getElementById('help-overlay');
+
+            let gameState = null;
+
+            // Prompt #19: Save state to localStorage
+            function saveState() {
+                if (!gameState) return;
+                // Save minimal position state
+                localStorage.setItem('asciiCityState', JSON.stringify({
+                    seed: gameState.seed,
+                    player_x: gameState.player_x,
+                    player_y: gameState.player_y,
+                    player_z: gameState.player_z,
+                    inside_building: gameState.inside_building,
+                    building_id: gameState.building_id,
+                    building_floor: gameState.building_floor,
+                    camera_angle: gameState.camera_angle,
+                }));
+            }
+
+            // Prompt #19: Load state from localStorage
+            function loadState() {
+                const saved = localStorage.getItem('asciiCityState');
+                if (saved) {
+                    try {
+                        return JSON.parse(saved);
+                    } catch (e) {
+                        console.error('Failed to parse saved state', e);
+                    }
+                }
+                return null;
+            }
+
+            async function fetchAPI(path, options = {}) {
+                const defaults = {
+                    headers: { 'Content-Type': 'application/json' },
+                };
+                const opts = { ...defaults, ...options };
+                const resp = await fetch(path, opts);
+                return resp.json();
+            }
+
+            async function refresh() {
+                try {
+                    const data = await fetchAPI('/api/city');
+                    gameState = data;
+                    renderView(data.view);
+                    renderStatus(data.status);
+                } catch (e) {
+                    viewEl.textContent = 'Error loading city: ' + e.message;
+                }
+            }
+
+            function renderView(viewText) {
+                // Prompt #18: Pre-formatted ASCII rendering
+                viewEl.textContent = viewText;
+            }
+
+            function renderStatus(statusText) {
+                statusEl.textContent = statusText;
+            }
+
+            async function move(dir) {
+                await fetchAPI('/api/move', {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'move', dir: dir })
+                });
+                await refresh();
+                saveState();
+            }
+
+            async function enter() {
+                await fetchAPI('/api/move', {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'enter' })
+                });
+                await refresh();
+                saveState();
+            }
+
+            async function exitBuilding() {
+                await fetchAPI('/api/move', {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'exit' })
+                });
+                await refresh();
+                saveState();
+            }
+
+            async function useLift() {
+                await fetchAPI('/api/move', {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'lift' })
+                });
+                await refresh();
+                saveState();
+            }
+
+            async function useStairs() {
+                await fetchAPI('/api/move', {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'stairs' })
+                });
+                await refresh();
+                saveState();
+            }
+
+            async function toggleMap() {
+                await fetchAPI('/api/move', {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'map' })
+                });
+                await refresh();
+                saveState();
+            }
+
+            async function toggleCamera() {
+                await fetchAPI('/api/move', {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'camera' })
+                });
+                await refresh();
+                saveState();
+            }
+
+            async function toggleHelp() {
+                await fetchAPI('/api/move', {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'help' })
+                });
+                await refresh();
+                // Also toggle overlay UI
+                helpOverlay.classList.toggle('visible');
+            }
+
+            function closeHelp() {
+                helpOverlay.classList.remove('visible');
+                // If help was on, turn it off server-side too
+                if (gameState && gameState.help_active) {
+                    fetchAPI('/api/move', {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'help' })
+                    }).then(() => refresh());
+                }
+            }
+
+            // Prompt #17: Keyboard event handlers
+            const keyMap = {
+                'w': () => move('n'),
+                'W': () => move('n'),
+                'ArrowUp': () => move('n'),
+                'a': () => move('w'),
+                'A': () => move('w'),
+                'ArrowLeft': () => move('w'),
+                's': () => move('s'),
+                'S': () => move('s'),
+                'ArrowDown': () => move('s'),
+                'd': () => move('e'),
+                'D': () => move('e'),
+                'ArrowRight': () => move('e'),
+                'e': enter,
+                'E': enter,
+                'l': useLift,
+                'L': useLift,
+                'x': toggleMap,
+                'X': toggleMap,
+                'c': toggleCamera,
+                'C': toggleCamera,
+                '/': (e) => { e.preventDefault(); toggleHelp(); },
+                'Escape': (e) => {
+                    e.preventDefault();
+                    closeHelp();
+                    // ESC to exit building if inside
+                    if (gameState && gameState.inside_building && !gameState.inside_lift) {
+                        exitBuilding();
+                    }
+                },
+                'q': () => {
+                    saveState();
+                    // Could add quit confirmation
+                },
+                'Q': () => {
+                    saveState();
+                },
+            };
+
+            document.addEventListener('keydown', (e) => {
+                const handler = keyMap[e.key];
+                if (handler) {
+                    e.preventDefault();
+                    handler(e);
+                }
+            });
+
+            // Close help overlay on click
+            helpOverlay.addEventListener('click', closeHelp);
+
+            // Prompt #19: On load, restore state
+            async function init() {
+                const saved = loadState();
+                if (saved) {
+                    // Send saved state to server
+                    await fetchAPI('/api/state', {
+                        method: 'POST',
+                        body: JSON.stringify(saved)
+                    });
+                }
+                await refresh();
+            }
+
+            // Initialize
+            init().catch(e => {
+                viewEl.textContent = 'Failed to initialize city. Is the server running?';
+            });
+        })();
+    </script>
+</body>
+</html>
