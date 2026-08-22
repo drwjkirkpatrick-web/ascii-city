@@ -169,6 +169,12 @@ def nairobi_grid(
             # Fill in building footprint and register as a Building object
             if len(grid_coords) >= 3:
                 _fill_building_footprint(grid, grid_coords, osm_building_counter)
+                # Prompt #29: Parse building height from OSM tags
+                height = _parse_building_height(tags)
+                for gx, gy in grid_coords:
+                    tile = grid.get_tile(gx, gy)
+                    if tile and tile.terrain == Terrain.BUILDING:
+                        tile.building_height = height
                 osm_building_counter += 1
 
         # Parks (leisure=park, landuse=grass/recreation_ground)
@@ -191,6 +197,42 @@ def nairobi_grid(
     _ensure_road_connectivity(grid)
 
     return grid
+
+
+def _parse_building_height(tags: dict[str, str]) -> int:
+    """Prompt #29: Parse building height from OSM tags.
+
+    Priority: height (meters) → building:levels → building:levels (fallback)
+    Returns height in grid units (each level = 1 unit, min 1, max 30).
+    """
+    # Try building:levels first (most common in OSM)
+    levels = tags.get("building:levels", "")
+    if levels:
+        try:
+            return min(max(1, int(float(levels))), 30)
+        except ValueError:
+            pass
+
+    # Try height in meters (convert to levels: ~3m per floor)
+    height_str = tags.get("height", "")
+    if height_str:
+        try:
+            meters = float(height_str)
+            levels = max(1, round(meters / 3.0))
+            return min(levels, 30)
+        except ValueError:
+            pass
+
+    # Try building:levels (alternative key)
+    levels = tags.get("level", "")
+    if levels:
+        try:
+            return min(max(1, int(float(levels))), 30)
+        except ValueError:
+            pass
+
+    # Default: 3 levels
+    return 3
 
 
 def _fill_building_footprint(

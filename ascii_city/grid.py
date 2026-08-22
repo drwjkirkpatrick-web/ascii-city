@@ -49,6 +49,7 @@ class CityTile:
     terrain: Terrain = Terrain.GRASS
     elevation: int = 0  # outdoor ground elevation (prompt #10 height map)
     building_id: int | None = None  # set if a building footprint covers this tile
+    building_height: int = 0  # prompt #29: building height in grid units (from OSM levels)
     # Interior data — populated when inside a building (prompts #8, #9)
     is_interior: bool = False
 

@@ -697,8 +697,11 @@ class Renderer:
             if perp_wall_dist <= 0:
                 perp_wall_dist = 0.01
 
-            # Calculate wall height
-            wall_height = int(self.vh / perp_wall_dist)
+            # Prompt #29: Use building_height for variable-height walls
+            tile = grid.get_tile(map_x, map_y)
+            base_height = tile.building_height if tile else 1
+            # Scale: each height unit = 1/3 of screen height
+            wall_height = int((base_height * self.vh / 3) / perp_wall_dist)
             max_wall = self.vh
             wall_height = min(wall_height, max_wall)
 
@@ -708,8 +711,7 @@ class Renderer:
             # Build column (vh characters tall)
             wall_top = max(0, (self.vh - wall_height) // 2)
 
-            # Determine wall terrain
-            tile = grid.get_tile(map_x, map_y)
+            # Determine wall terrain (reuse tile from above)
             wall_terrain = tile.terrain if tile else Terrain.ROAD
 
             col_chars: list[str] = []

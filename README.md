@@ -9,10 +9,10 @@ in full color in your terminal and browser.
 ## Badges
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Flask](https://img.shields.io/badge/flask-3.0-orange)
-![Tests: 175 passing](https://img.shields.io/badge/tests-175%20passing-brightgreen)
+![Tests: 177 passing](https://img.shields.io/badge/tests-177%20passing-brightgreen)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-## Features (29 Testable Prompts)
+## Features (30 Testable Prompts)
 
 | # | Prompt | Description |
 |---|--------|-------------|
@@ -45,6 +45,7 @@ in full color in your terminal and browser.
 | 27 | Animated water     | Flowing water with wave propagation — different characters cycle (~'^^) |
 | 28 | Physics animations | Moving vehicles on roads + boats following water flow + wave simulation |
 | 29 | First-person 3D view | Raycasting engine: Wolfenstein-style 3D walls with 60° FOV, 120×80 viewport, distance-based shading |
+| 30 | OSM building heights | Real NYC/Nairobi building heights from OSM `building:levels` tags drive variable-height 3D walls |
 
 ## Quick Start
 
@@ -98,12 +99,12 @@ python -m pytest tests/ -v
 ascii_city/
 ├── __init__.py      # Public exports
 ├── __main__.py      # Entry point: python -m ascii_city (starts server)
-├── grid.py          # #1,#3,#10,#11 — CityGrid, CityTile, Terrain (7 types)
+├── grid.py          # #1,#3,#10,#11,#29 — CityGrid, CityTile, Terrain + building_height
 ├── buildings.py     # #2,#6,#7,#8,#9,#14 — Building, BuildingFloor, place_buildings
 ├── player.py        # #4,#13 — Player, Direction
 ├── renderer.py      # #5,#12,#15,#21,#22,#24,#25,#27,#28,#29 — Renderer (all render modes)
 ├── game.py          # #1-#29 — Game controller + GameState serialization
-├── nairobi.py       # #23 — Nairobi OSM data converter
+├── nairobi.py       # #23,#29 — Nairobi OSM data converter + building height parser
 |├── cli.py           # CLI runner with single-key input + disk state
 ├── server.py        # Flask web server + REST API routes
 ├── animations.py    # #27,#28,#29 — WaveField, Vehicle, Boat, AnimationMana...[truncated]
