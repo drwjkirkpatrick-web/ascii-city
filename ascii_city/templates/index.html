@@ -117,7 +117,7 @@
         <div id="status-bar">x: --, y: --, z: -- | Loading...</div>
         <div id="view">Loading city...</div>
         <div id="controls">
-            WASD / Arrow keys: Move | E: Enter/Exit | L: Lift | X: Map | Z: Close-in | V: Distance | B: Voxel | C: Camera | N: Nairobi | /: Help | Q: Quit
+            WASD / Arrow keys: Move | E: Enter/Exit | L: Lift | X: Map | Z: Close-in | V: Distance | B: Voxel | C: Camera | F: First-Person | N: Nairobi | /: Help | Q: Quit
         </div>
     </div>
 
@@ -149,6 +149,7 @@ EXPLORATION
   X        Toggle 360° mini-map
   N        Load Nairobi OSM downtown map
   B        Toggle voxel rendering (height lines)
+  F        Toggle first-person 3D view (120×80 raycasted)
   C        Toggle camera angle (top-down ↔ isometric)
 
 UI
@@ -346,6 +347,16 @@ Press ESC or click anywhere to close.
                 saveState();
             }
 
+            // Prompt #29: First-person 3D view toggle
+            async function toggleFirstPerson() {
+                await fetchAPI('/api/move', {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'first-person' })
+                });
+                await refresh();
+                saveState();
+            }
+
             // Prompt #23: Load Nairobi map from OpenStreetMap data
             async function loadNairobi() {
                 try {
@@ -405,6 +416,8 @@ Press ESC or click anywhere to close.
                 'X': toggleMap,
                 'c': toggleCamera,
                 'C': toggleCamera,
+                'f': toggleFirstPerson,
+                'F': toggleFirstPerson,
                 'n': loadNairobi,
                 'N': loadNairobi,
                 'z': toggleCloseIn,

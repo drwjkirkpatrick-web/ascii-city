@@ -9,10 +9,10 @@ in full color in your terminal and browser.
 ## Badges
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Flask](https://img.shields.io/badge/flask-3.0-orange)
-![Tests: 160 passing](https://img.shields.io/badge/tests-160%20passing-brightgreen)
+![Tests: 175 passing](https://img.shields.io/badge/tests-175%20passing-brightgreen)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-## Features (28 Testable Prompts)
+## Features (29 Testable Prompts)
 
 | # | Prompt | Description |
 |---|--------|-------------|
@@ -44,6 +44,7 @@ in full color in your terminal and browser.
 | 26 | Voxel rendering    | 3D-style height indicators showing building elevations with vertical lines |
 | 27 | Animated water     | Flowing water with wave propagation — different characters cycle (~'^^) |
 | 28 | Physics animations | Moving vehicles on roads + boats following water flow + wave simulation |
+| 29 | First-person 3D view | Raycasting engine: Wolfenstein-style 3D walls with 60° FOV, 120×80 viewport, distance-based shading |
 
 ## Quick Start
 
@@ -104,7 +105,7 @@ ascii_city/
 ├── nairobi.py       # #23 — Nairobi OSM data converter
 |├── cli.py           # CLI runner with single-key input + disk state
 ├── server.py        # Flask web server + REST API routes
-├── animations.py    # #27,#28 — WaveField, Vehicle, Boat, AnimationManager
+│   ├── animations.py    # #27,#28,#29 — WaveField, Vehicle, Boat, AnimationManager + raycasting
 ├── data/
 │   └── nairobi_osm.json  # Bundled OSM data for downtown Nairobi
 └── templates/

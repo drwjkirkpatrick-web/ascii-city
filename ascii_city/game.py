@@ -35,6 +35,7 @@ class GameState:
     mini_map_active: bool = False  # prompt #12
     help_active: bool = False  # prompt #20
     voxel_active: bool = False  # prompt #26
+    first_person_active: bool = False  # prompt #29
 
 
 class Game:
@@ -60,6 +61,7 @@ class Game:
         self.distance_active = False  # prompt #22
         self.help_active = False
         self.voxel_active = False  # prompt #26
+        self.first_person_active = False  # prompt #29
         self.anim_manager = AnimationManager(self.grid)  # prompt #28
         self._find_start_position()
 
@@ -234,12 +236,31 @@ class Game:
         """Prompt #26: Toggle voxel-style rendering with height lines."""
         self.voxel_active = not self.voxel_active
 
+    def toggle_first_person(self) -> None:
+        """Prompt #29: Toggle first-person 3D view.
+
+        Uses a 120×80 viewport for immersive 3D rendering.
+        """
+        self.first_person_active = not self.first_person_active
+        if self.first_person_active:
+            # Use a larger viewport for immersive 3D
+            self._fp_renderer = Renderer(width=120, height=80, color=True)
+            self.voxel_active = False
+            self.close_in_active = False
+            self.distance_active = False
+            self.mini_map_active = False
+        else:
+            self._fp_renderer = None
+
     def render(self) -> str:
         """Render the current view."""
         self.renderer.frame += 1  # prompt #27: animate water each frame
         self.anim_manager.update()  # prompt #28: update physics animations
         if self.help_active:
             return self._render_help()
+        if self.first_person_active:  # prompt #29
+            fp_renderer = getattr(self, '_fp_renderer', None) or self.renderer
+            return fp_renderer.render_first_person(self.grid, self.player, self.anim_manager)
         if self.mini_map_active:
             return self._render_mini_map()
         if self.close_in_active:  # prompt #21
@@ -307,6 +328,7 @@ Quit:           q
             mini_map_active=self.mini_map_active,
             help_active=self.help_active,
             voxel_active=self.voxel_active,
+            first_person_active=self.first_person_active,
         )
 
     @classmethod
@@ -326,6 +348,7 @@ Quit:           q
         game.mini_map_active = state.mini_map_active
         game.help_active = state.help_active
         game.voxel_active = state.voxel_active
+        game.first_person_active = state.first_person_active  # prompt #29
         if state.isometric:
             game.camera_angle = "isometric"
         return game

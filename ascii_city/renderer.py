@@ -579,3 +579,172 @@ class Renderer:
         lines.append("Legend: @=you  .=road  ,=grass  #=building  ~=water  '=park  ^=hill")
         lines.append(f"Full map: {gw}×{gh} | Zoom: {x_step}:{y_step} scale")
         return "\n".join(lines)
+
+    # ── Prompt #29: First-person 3D view (raycasting) ───────────────────────────
+
+    def render_first_person(
+        self,
+        grid: "CityGrid",
+        player: "Player",
+        anim_manager: "AnimationManager | None" = None,
+    ) -> str:
+        """Prompt #29: Raycast a first-person 3D view of the city.
+
+        Uses classic raycasting (Wolfenstein-style) to render walls
+        and ground from the player's perspective. Each vertical column
+        casts a ray from the player's position at a specific angle
+        across the FOV. Wall distance determines column height; ground
+        is drawn below.
+
+        Args:
+            grid: the city grid
+            player: player position, direction, facing
+            anim_manager: optional animation manager (for moving objects)
+
+        Returns:
+            Multi-line string with the 3D view (vw columns × vh rows)
+        """
+        import math
+
+        # Player position (sub-tile precision)
+        px, py = float(player.x), float(player.y)
+
+        # Direction vector based on facing
+        dir_map = {
+            "N": (0.0, -1.0),
+            "S": (0.0, 1.0),
+            "E": (1.0, 0.0),
+            "W": (-1.0, 0.0),
+        }
+        dx, dy = dir_map.get(player.direction, (0.0, -1.0))
+
+        # FOV and plane vector (perpendicular to direction)
+        fov = math.pi / 3  # 60 degrees
+        # Plane vector = rotate direction by 90°
+        # plane_x = -dir_y * tan(fov/2), plane_y = dir_x * tan(fov/2)
+        plane_x = -dy * math.tan(fov / 2)
+        plane_y = dx * math.tan(fov / 2)
+
+        max_dist = 200.0  # max ray travel distance
+
+        # Build columns: each column is a list of vh characters
+        columns: list[list[str]] = []
+
+        for col in range(self.vw):
+            # Ray direction for this column (using camera plane)
+            camera_x = (2 * col / self.vw) - 1  # [-1, 1]
+            rdx = dx + plane_x * camera_x
+            rdy = dy + plane_y * camera_x
+
+            # DDA raycasting
+            map_x, map_y = int(px), int(py)
+
+            # Length of ray from current position to next x/y-side
+            delta_dist_x = abs(1 / rdx) if rdx != 0 else float("inf")
+            delta_dist_y = abs(1 / rdy) if rdy != 0 else float("inf")
+
+            # Step direction (+1 or -1)
+            if rdx < 0:
+                step_x = -1
+                side_dist_x = (px - map_x) * delta_dist_x
+            else:
+                step_x = 1
+                side_dist_x = (map_x + 1.0 - px) * delta_dist_x
+
+            if rdy < 0:
+                step_y = -1
+                side_dist_y = (py - map_y) * delta_dist_y
+            else:
+                step_y = 1
+                side_dist_y = (map_y + 1.0 - py) * delta_dist_y
+
+            # DDA loop
+            hit = False
+            side = 0  # 0 = x-side, 1 = y-side
+            perp_wall_dist = 0.0
+
+            while not hit:
+                # Jump to next grid line
+                if side_dist_x < side_dist_y:
+                    side_dist_x += delta_dist_x
+                    map_x += step_x
+                    side = 0
+                else:
+                    side_dist_y += delta_dist_y
+                    map_y += step_y
+                    side = 1
+
+                tile = grid.get_tile(map_x, map_y)
+                if tile is None:
+                    hit = True
+                    perp_wall_dist = max(side_dist_x, side_dist_y)
+                    break
+
+                # Hit building, hill, or water edge (render walls)
+                if tile.terrain in (Terrain.BUILDING, Terrain.HILL, Terrain.WATER):
+                    hit = True
+                    perp_wall_dist = max(side_dist_x, side_dist_y)
+                    break
+
+                # Stop if too far
+                if perp_wall_dist > max_dist:
+                    break
+
+            if not hit and perp_wall_dist == 0.0:
+                perp_wall_dist = max_dist
+
+            # Correct fisheye — already perpendicular via DDA
+            if perp_wall_dist <= 0:
+                perp_wall_dist = 0.01
+
+            # Calculate wall height
+            wall_height = int(self.vh / perp_wall_dist)
+            max_wall = self.vh
+            wall_height = min(wall_height, max_wall)
+
+            # Distance-based shading (darker = farther)
+            shade = max(0.2, 1.0 - (perp_wall_dist / max_dist))
+
+            # Build column (vh characters tall)
+            wall_top = max(0, (self.vh - wall_height) // 2)
+
+            # Determine wall terrain
+            tile = grid.get_tile(map_x, map_y)
+            wall_terrain = tile.terrain if tile else Terrain.ROAD
+
+            col_chars: list[str] = []
+            for row in range(self.vh):
+                if row < wall_top:
+                    # Sky
+                    col_chars.append(" ")
+                elif row < wall_top + wall_height:
+                    # Wall — shade based on side and distance
+                    if side == 1:
+                        shade *= 0.7  # y-face darker
+                    if shade < 0.4:
+                        char = "·"  # distant
+                    elif shade < 0.7:
+                        char = "■"
+                    else:
+                        char = "#"
+                    col_chars.append(self._colorize(char, wall_terrain.value))
+                else:
+                    # Ground / floor — shade based on distance from horizon
+                    ground_dist = row - (wall_top + wall_height)
+                    gshade = max(0.3, 1.0 - (ground_dist / self.vh))
+                    if gshade < 0.5:
+                        col_chars.append(self._colorize("·", "grass"))
+                    else:
+                        col_chars.append(self._colorize(".", "grass"))
+
+            columns.append(col_chars)
+
+        # Transpose: build rows from columns
+        lines: list[str] = []
+        for row in range(self.vh):
+            row_chars: list[str] = []
+            for col in range(self.vw):
+                row_chars.append(columns[col][row])
+            lines.append("".join(row_chars))
+
+        return "\n".join(lines)

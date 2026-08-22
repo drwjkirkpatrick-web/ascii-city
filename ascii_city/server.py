@@ -146,7 +146,7 @@ def api_nairobi():
 def api_move():
     """Prompt #16 + #21 + #22: Move the player and toggle views.
 
-    POST body: {"action": "move"|"enter"|"exit"|"lift"|"stairs"|"map"|"close-in"|"distance"|"help"|"camera"|"reset", "dir": "n"|"s"|"e"|"w"}
+    POST body: {"action": "move"|"enter"|"exit"|"lift"|"stairs"|"map"|"close-in"|"distance"|"voxel"|"first-person"|"help"|"camera"|"reset", "dir": "n"|"s"|"e"|"w"}
     """
     from .player import Direction
     game = get_game()
@@ -204,6 +204,9 @@ def api_move():
         moved = True
     elif action == "camera":
         game.toggle_camera_angle()
+        moved = True
+    elif action == "first-person":  # prompt #29
+        game.toggle_first_person()
         moved = True
     elif action == "reset":
         seed = request.json.get("seed", GAME_SEED)

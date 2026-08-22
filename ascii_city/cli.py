@@ -154,6 +154,8 @@ def run(seed: int = 42, width: int = 30, height: int = 18) -> None:
                 game.toggle_help()
             elif key == "c":
                 game.toggle_camera_angle()
+            elif key.lower() == "f":
+                game.toggle_first_person()  # prompt #29
     finally:
         # Show cursor again
         sys.stdout.write("\033[?25h")
