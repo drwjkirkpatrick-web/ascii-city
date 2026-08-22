@@ -2,7 +2,7 @@
 
 A browser-runnable ASCII city exploration game. Walk the streets, enter buildings,
 ride lifts between floors, and discover the city from different camera angles —
-all in classic green-on-black terminal style.
+in full color in your terminal and browser.
 
 > **Built for free** on [Laguna-s-2.1](https://hermes.nousresearch.com) as an experiment in AI-assisted coding quality. All 26 prompts implemented, tested, and committed by autonomous coding agents.
 
