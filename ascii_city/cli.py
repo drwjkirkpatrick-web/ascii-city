@@ -71,6 +71,8 @@ def save_state(game: Game) -> None:
             "view_w": state.view_w,
             "view_h": state.view_h,
             "isometric": state.isometric,
+            "close_in_active": state.close_in_active,
+            "distance_active": state.distance_active,
         }, f)
 
 
@@ -89,8 +91,10 @@ def load_state() -> Game | None:
             game.player.building_id = data["building_id"]
             game.player.building_floor = data["building_floor"]
             game.renderer = type(game.renderer)(width=data["view_w"], height=data["view_h"])
-            game.isometric = data["isometric"]
-            if data["isometric"]:
+            game.isometric = data.get("isometric", False)
+            game.close_in_active = data.get("close_in_active", False)
+            game.distance_active = data.get("distance_active", False)
+            if data.get("isometric", False):
                 game.camera_angle = "isometric"
             return game
         except Exception:
@@ -98,7 +102,7 @@ def load_state() -> Game | None:
     return None
 
 
-def run(seed: int = 42, width: int = 20, height: int = 12) -> None:
+def run(seed: int = 42, width: int = 30, height: int = 18) -> None:
     """Main CLI game loop."""
     game = load_state() or Game(seed=seed, width=width, height=height)
 
@@ -114,7 +118,7 @@ def run(seed: int = 42, width: int = 20, height: int = 12) -> None:
             print(view)
             print()
             print(game.status())
-            print("(w/a/s/d=move, e=action, x=map, /=help, c=camera, q=quit)")
+            print("(w/a/s/d=move, e=action, x=map, z=close-in, v=distance, /=help, c=camera, q=quit)")
 
             key = _getch_key()
 
@@ -130,25 +134,7 @@ def run(seed: int = 42, width: int = 20, height: int = 12) -> None:
             elif key == "d":
                 game.handle_move(Direction.E)
             elif key == "e":
-                if game.player.inside_building:
-                    if game.player.inside_lift:
-                        game.exit_lift()
-                    else:
-                        # Try to exit via door or use stairs/lift
-                        building = game.grid.buildings.get(game.player.building_id)
-                        if building:
-                            floor = building.floors[game.player.building_floor]
-                            # Check if on stairwell
-                            ix, iy = getattr(game.player, "_int_x", 0), getattr(game.player, "_int_y", 0)
-                            if floor.get(ix, iy) == "▲":
-                                game.player.building_floor += 1
-                                if game.player.building_floor >= len(building.floors):
-                                    game.player.exit_building(building.entrance_x, building.entrance_y)
-                                else:
-                                    game.player._int_x = ix
-                                    game.player._int_y = iy
-                else:
-                    game.check_enter_building()
+                game.handle_key_action()
             elif key == "l":
                 if game.player.inside_building:
                     result = game.toggle_lift_floor()
@@ -156,6 +142,10 @@ def run(seed: int = 42, width: int = 20, height: int = 12) -> None:
                         pass  # floor changed
             elif key == "x":
                 game.toggle_mini_map()
+            elif key == "z":
+                game.toggle_close_in()
+            elif key == "v":
+                game.toggle_distance()
             elif key == "/":
                 game.toggle_help()
             elif key == "c":

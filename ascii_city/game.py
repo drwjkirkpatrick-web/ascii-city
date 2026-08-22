@@ -29,6 +29,8 @@ class GameState:
     view_w: int = 11
     view_h: int = 7
     isometric: bool = False
+    close_in_active: bool = False  # prompt #21
+    distance_active: bool = False  # prompt #22
 
 
 class Game:
@@ -50,6 +52,8 @@ class Game:
         self.isometric = False
         self.camera_angle = "top-down"
         self.mini_map_active = False
+        self.close_in_active = False  # prompt #21
+        self.distance_active = False  # prompt #22
         self.help_active = False
         self._find_start_position()
 
@@ -151,6 +155,31 @@ class Game:
         """Prompt #7: Exit the lift to street level."""
         self.player.inside_lift = False
 
+    def handle_key_action(self) -> None:
+        """Prompt #7 + #8 + #14: Handle the 'e' (action) key.
+
+        Consolidates enter/exit building, lift interaction, and stairwell usage.
+        """
+        if self.player.inside_building:
+            if self.player.inside_lift:
+                self.exit_lift()
+            else:
+                building = self.grid.buildings.get(self.player.building_id)
+                if building:
+                    floor = building.floors[self.player.building_floor]
+                    ix = getattr(self.player, "_int_x", 0)
+                    iy = getattr(self.player, "_int_y", 0)
+                    ch = floor.get(ix, iy)
+                    if ch == "▲":
+                        # Use stairwell (prompt #14)
+                        if self.player.building_floor >= len(building.floors) - 1:
+                            self.player.exit_building(building.entrance_x, building.entrance_y)
+                        else:
+                            self.player.building_floor += 1
+                    # If on a normal tile or @, nothing special with 'e'
+        else:
+            self.check_enter_building()
+
     def toggle_lift_floor(self) -> int | None:
         """Prompt #7: Ride the lift to a different floor.
 
@@ -170,6 +199,20 @@ class Game:
         """Prompt #12: Toggle 360° mini-map view."""
         self.mini_map_active = not self.mini_map_active
 
+    def toggle_close_in(self) -> None:
+        """Prompt #21: Toggle close-in detailed view."""
+        self.close_in_active = not self.close_in_active
+        # Close-in and distance are mutually exclusive
+        if self.close_in_active:
+            self.distance_active = False
+
+    def toggle_distance(self) -> None:
+        """Prompt #22: Toggle distance/wide overview view."""
+        self.distance_active = not self.distance_active
+        # Close-in and distance are mutually exclusive
+        if self.distance_active:
+            self.close_in_active = False
+
     def toggle_help(self) -> None:
         """Prompt #20: Toggle help overlay."""
         self.help_active = not self.help_active
@@ -187,6 +230,10 @@ class Game:
             return self._render_help()
         if self.mini_map_active:
             return self._render_mini_map()
+        if self.close_in_active:  # prompt #21
+            return self.renderer.render_close_in(self.grid, self.player)
+        if self.distance_active:  # prompt #22
+            return self.renderer.render_distance(self.grid, self.player)
         if self.camera_angle == "isometric" and not self.player.inside_building:
             return self.renderer.render_isometric(self.grid, self.player)
         return self.renderer.render(self.grid, self.player)
@@ -203,6 +250,8 @@ Enter building: e (on a building tile)
 Exit building:  e (on a door |)
 Lift:           e (enter lift @), then l (call lift / change floor)
 Mini-map:       x
+Close-in view:  z (detailed nearby view)
+Distance view:  v (city-wide overview)
 Help:           /
 Camera angle:   c (toggle top-down / isometric)
 Quit:           q
@@ -239,6 +288,8 @@ Quit:           q
             view_w=self.renderer.vw,
             view_h=self.renderer.vh,
             isometric=self.isometric,
+            close_in_active=self.close_in_active,
+            distance_active=self.distance_active,
         )
 
     @classmethod
@@ -253,6 +304,8 @@ Quit:           q
         game.player.building_floor = state.building_floor
         game.renderer = Renderer(width=state.view_w, height=state.view_h)
         game.isometric = state.isometric
+        game.close_in_active = state.close_in_active
+        game.distance_active = state.distance_active
         if state.isometric:
             game.camera_angle = "isometric"
         return game

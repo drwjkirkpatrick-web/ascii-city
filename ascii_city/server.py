@@ -6,7 +6,6 @@ Prompt #19:  State persistence via localStorage + /api/state
 """
 from __future__ import annotations
 
-import json
 from flask import Flask, request, jsonify, send_from_directory
 from pathlib import Path
 
@@ -71,6 +70,8 @@ def api_city():
         "inside_lift": game.player.inside_lift,
         "camera_angle": game.camera_angle,
         "mini_map_active": game.mini_map_active,
+        "close_in_active": game.close_in_active,
+        "distance_active": game.distance_active,
         "help_active": game.help_active,
         "view": view,
         "status": status,
@@ -94,9 +95,9 @@ def api_city():
 
 @app.route("/api/move", methods=["POST"])
 def api_move():
-    """Prompt #16: Move the player.
+    """Prompt #16 + #21 + #22: Move the player and toggle views.
 
-    POST body: {"dir": "n"|"s"|"e"|"w"|"enter"|"exit_building"|"lift"|"stairs"|"map"|"help"|"camera"|"reset"}
+    POST body: {"action": "move"|"enter"|"exit"|"lift"|"stairs"|"map"|"close-in"|"distance"|"help"|"camera"|"reset", "dir": "n"|"s"|"e"|"w"}
     """
     from .player import Direction
     game = get_game()
@@ -140,6 +141,12 @@ def api_move():
     elif action == "map":
         game.toggle_mini_map()
         moved = True
+    elif action == "close-in":
+        game.toggle_close_in()
+        moved = True
+    elif action == "distance":
+        game.toggle_distance()
+        moved = True
     elif action == "help":
         game.toggle_help()
         moved = True
@@ -163,6 +170,8 @@ def api_move():
         "inside_lift": game.player.inside_lift,
         "camera_angle": game.camera_angle,
         "mini_map_active": game.mini_map_active,
+        "close_in_active": game.close_in_active,
+        "distance_active": game.distance_active,
         "help_active": game.help_active,
     })
 

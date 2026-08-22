@@ -117,7 +117,7 @@
         <div id="status-bar">x: --, y: --, z: -- | Loading...</div>
         <div id="view">Loading city...</div>
         <div id="controls">
-            WASD / Arrow keys: Move | E: Enter/Exit | L: Lift | X: Map | C: Camera | /: Help | Q: Quit
+            WASD / Arrow keys: Move | E: Enter/Exit | L: Lift | X: Map | Z: Close-in | V: Distance | C: Camera | /: Help | Q: Quit
         </div>
     </div>
 
@@ -297,6 +297,24 @@ Press ESC or click anywhere to close.
                 saveState();
             }
 
+            async function toggleCloseIn() {
+                await fetchAPI('/api/move', {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'close-in' })
+                });
+                await refresh();
+                saveState();
+            }
+
+            async function toggleDistance() {
+                await fetchAPI('/api/move', {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'distance' })
+                });
+                await refresh();
+                saveState();
+            }
+
             async function toggleHelp() {
                 await fetchAPI('/api/move', {
                     method: 'POST',
@@ -340,6 +358,10 @@ Press ESC or click anywhere to close.
                 'X': toggleMap,
                 'c': toggleCamera,
                 'C': toggleCamera,
+                'z': toggleCloseIn,
+                'Z': toggleCloseIn,
+                'v': toggleDistance,
+                'V': toggleDistance,
                 '/': (e) => { e.preventDefault(); toggleHelp(); },
                 'Escape': (e) => {
                     e.preventDefault();
