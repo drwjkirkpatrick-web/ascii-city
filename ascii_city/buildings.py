@@ -191,7 +191,8 @@ def place_buildings(grid: CityGrid, min_buildings: int = 3, seed: int = 42) -> l
                 if tile.terrain in (Terrain.ROAD, Terrain.HILL, Terrain.WATER):
                     ok = False
                     break
-                if tile.building_id is not None:
+                if tile.building_id is not None and tile.building_id >= 0:
+                    # Only block if a procedural building (>=0) claims this tile
                     ok = False
                     break
             if not ok:

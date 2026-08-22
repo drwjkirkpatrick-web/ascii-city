@@ -31,6 +31,8 @@ class GameState:
     isometric: bool = False
     close_in_active: bool = False  # prompt #21
     distance_active: bool = False  # prompt #22
+    mini_map_active: bool = False  # prompt #12
+    help_active: bool = False  # prompt #20
 
 
 class Game:
@@ -47,7 +49,7 @@ class Game:
         self.seed = seed
         self.grid = CityGrid(width=width, height=height, seed=seed)
         self.buildings = place_buildings(self.grid, min_buildings=3, seed=seed)
-        self.renderer = Renderer(width=11, height=7)
+        self.renderer = Renderer(width=11, height=7, color=True)  # prompt #24
         self.player = Player()
         self.isometric = False
         self.camera_angle = "top-down"
@@ -290,6 +292,8 @@ Quit:           q
             isometric=self.isometric,
             close_in_active=self.close_in_active,
             distance_active=self.distance_active,
+            mini_map_active=self.mini_map_active,
+            help_active=self.help_active,
         )
 
     @classmethod
@@ -302,10 +306,12 @@ Quit:           q
         game.player.inside_building = state.inside_building
         game.player.building_id = state.building_id
         game.player.building_floor = state.building_floor
-        game.renderer = Renderer(width=state.view_w, height=state.view_h)
+        game.renderer = Renderer(width=state.view_w, height=state.view_h, color=True)
         game.isometric = state.isometric
         game.close_in_active = state.close_in_active
         game.distance_active = state.distance_active
+        game.mini_map_active = state.mini_map_active
+        game.help_active = state.help_active
         if state.isometric:
             game.camera_angle = "isometric"
         return game

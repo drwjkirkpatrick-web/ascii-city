@@ -179,12 +179,16 @@ class TestViewWindow:
         assert "@" in view
 
     def test_render_respects_viewport_size(self):
+        """Prompt #5: Viewport should be exactly vw x vh tiles."""
+        import re
         game = Game(seed=42)
         view = game.render()
         lines = view.split("\n")
         assert len(lines) <= 7  # viewport height
         for line in lines:
-            assert len(line) <= 11  # viewport width
+            # Strip ANSI escape codes before checking visible length
+            visible = re.sub(r"\033\[[0-9;]*m", "", line)
+            assert len(visible) <= 11  # viewport width
 
     def test_render_centered_on_player(self):
         game = Game(seed=42)

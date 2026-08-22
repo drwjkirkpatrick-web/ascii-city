@@ -117,7 +117,7 @@
         <div id="status-bar">x: --, y: --, z: -- | Loading...</div>
         <div id="view">Loading city...</div>
         <div id="controls">
-            WASD / Arrow keys: Move | E: Enter/Exit | L: Lift | X: Map | Z: Close-in | V: Distance | C: Camera | /: Help | Q: Quit
+            WASD / Arrow keys: Move | E: Enter/Exit | L: Lift | X: Map | Z: Close-in | V: Distance | C: Camera | N: Nairobi | /: Help | Q: Quit
         </div>
     </div>
 
@@ -147,6 +147,7 @@ ELEVATION
 
 EXPLORATION
   X        Toggle 360° mini-map
+  N        Load Nairobi OSM downtown map
   C        Toggle camera angle (top-down ↔ isometric)
 
 UI
@@ -215,19 +216,35 @@ Press ESC or click anywhere to close.
             }
 
             async function refresh() {
+                await refreshColored();
+            }
+
+            async function refreshColored() {
+                // Prompt #24: Use HTML spans with inline colors
                 try {
+                    const data = await fetchAPI('/api/view_html');
+                    gameState = data;
+                    renderColoredView(data.html, data.view, data.status);
+                } catch (e) {
+                    // Fallback to plain ASCII
                     const data = await fetchAPI('/api/city');
                     gameState = data;
                     renderView(data.view);
                     renderStatus(data.status);
-                } catch (e) {
-                    viewEl.textContent = 'Error loading city: ' + e.message;
                 }
             }
 
             function renderView(viewText) {
                 // Prompt #18: Pre-formatted ASCII rendering
                 viewEl.textContent = viewText;
+            }
+
+            function renderColoredView(htmlText, plainText, statusText) {
+                // Prompt #24: Render with HTML color spans
+                // Safe: htmlText is generated server-side by Renderer.render_html,
+                // not from user input. No user content reaches this point.
+                viewEl.innerHTML = '<pre>' + htmlText + '</pre>';
+                statusEl.textContent = statusText;
             }
 
             function renderStatus(statusText) {
@@ -315,6 +332,22 @@ Press ESC or click anywhere to close.
                 saveState();
             }
 
+            // Prompt #23: Load Nairobi map from OpenStreetMap data
+            async function loadNairobi() {
+                try {
+                    const data = await fetchAPI('/api/nairobi', {
+                        method: 'POST',
+                        body: JSON.stringify({ seed: 42, grid_w: 60, grid_h: 30 })
+                    });
+                    gameState = data;
+                    renderView(data.view);
+                    renderStatus(data.status);
+                    saveState();
+                } catch (e) {
+                    viewEl.textContent = 'Failed to load Nairobi map. OSM data may not be available.';
+                }
+            }
+
             async function toggleHelp() {
                 await fetchAPI('/api/move', {
                     method: 'POST',
@@ -358,6 +391,8 @@ Press ESC or click anywhere to close.
                 'X': toggleMap,
                 'c': toggleCamera,
                 'C': toggleCamera,
+                'n': loadNairobi,
+                'N': loadNairobi,
                 'z': toggleCloseIn,
                 'Z': toggleCloseIn,
                 'v': toggleDistance,

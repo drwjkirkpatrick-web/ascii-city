@@ -268,3 +268,36 @@ class TestBrowserFrontend:
         """Prompt #17: Keyboard event handler."""
         resp = client.get('/')
         assert b'keydown' in resp.data
+
+    def test_api_nairobi_endpoint(self, client):
+        """Prompt #23: /api/nairobi loads Nairobi OSM city."""
+        resp = client.post('/api/nairobi', json={'seed': 42})
+        assert resp.status_code == 200
+        data = resp.get_json()
+        assert data['loaded'] is True
+        assert 'bbox' in data
+        assert 'view' in data
+
+    def test_api_view_html_endpoint(self, client):
+        """Prompt #24: /api/view_html returns colored HTML."""
+        resp = client.get('/api/view_html')
+        assert resp.status_code == 200
+        data = resp.get_json()
+        assert 'html' in data
+        assert '<span' in data['html']  # HTML color spans
+
+    def test_api_close_in_toggle(self, client):
+        """Prompt #21: close-in toggle via API."""
+        reset_game(seed=42)
+        resp = client.post('/api/move', json={'action': 'close-in'})
+        assert resp.get_json()['close_in_active'] is True
+        resp = client.post('/api/move', json={'action': 'close-in'})
+        assert resp.get_json()['close_in_active'] is False
+
+    def test_api_distance_toggle(self, client):
+        """Prompt #22: distance toggle via API."""
+        reset_game(seed=42)
+        resp = client.post('/api/move', json={'action': 'distance'})
+        assert resp.get_json()['distance_active'] is True
+        resp = client.post('/api/move', json={'action': 'distance'})
+        assert resp.get_json()['distance_active'] is False

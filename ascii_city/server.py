@@ -10,6 +10,7 @@ from flask import Flask, request, jsonify, send_from_directory
 from pathlib import Path
 
 from .game import Game, GameState
+from .renderer import Renderer
 
 
 app = Flask(
@@ -89,7 +90,55 @@ def api_city():
             "view_w": game_state.view_w,
             "view_h": game_state.view_h,
             "isometric": game_state.isometric,
+            "close_in_active": game_state.close_in_active,
+            "distance_active": game_state.distance_active,
         },
+    })
+
+
+@app.route("/api/view_html")
+def api_view_html():
+    """Prompt #17 + #24: Serve current viewport as colored HTML spans.
+
+    Returns the viewport rendered as HTML with inline color styling,
+    suitable for direct insertion into the browser DOM.
+    """
+    game = get_game()
+    # Use a colored renderer for this request without mutating the main one
+    colored_renderer = Renderer(width=game.renderer.vw, height=game.renderer.vh, color=True)
+    html = colored_renderer.render_html(game.grid, game.player)
+    return jsonify({
+        "html": html,
+        "view": game.render(),
+        "status": game.status(),
+    })
+
+
+@app.route("/api/nairobi", methods=["POST"])
+def api_nairobi():
+    """Prompt #23: Load a Nairobi-based city from OpenStreetMap data.
+
+    Creates a new game using real OSM street/road/building data for
+    downtown Nairobi (bbox: 36.810,-1.290,36.825,-1.280).
+    """
+    from .nairobi import nairobi_game, NAIROBI_BBOX
+
+    data = request.json or {}
+    seed = data.get("seed", GAME_SEED)
+    grid_w = data.get("grid_w", 60)
+    grid_h = data.get("grid_h", 30)
+
+    game = nairobi_game(grid_w=grid_w, grid_h=grid_h, seed=seed)
+    global _current_game
+    _current_game = game
+
+    return jsonify({
+        "loaded": True,
+        "bbox": NAIROBI_BBOX,
+        "grid_width": grid_w,
+        "grid_height": grid_h,
+        "view": game.render(),
+        "status": game.status(),
     })
 
 
@@ -196,6 +245,10 @@ def api_state():
             "view_w": state.view_w,
             "view_h": state.view_h,
             "isometric": state.isometric,
+            "mini_map_active": state.mini_map_active,
+            "close_in_active": state.close_in_active,
+            "distance_active": state.distance_active,
+            "help_active": state.help_active,
         })
 
     if request.method == "POST":

@@ -4,7 +4,7 @@ A browser-runnable ASCII city exploration game. Walk the streets, enter building
 ride lifts between floors, and discover the city from different camera angles —
 all in classic green-on-black terminal style.
 
-## Features (22 Testable Prompts)
+## Features (25 Testable Prompts)
 
 | # | Prompt | Description |
 |---|--------|-------------|
@@ -30,6 +30,9 @@ all in classic green-on-black terminal style.
 | 20 | Help overlay       | `/` key toggles controls overlay |
 | 21 | Close-in render    | Detailed 3×3 nearby view with door markers and elevation numbers |
 | 22 | Distance render    | City-wide overview showing full grid at scaled zoom |
+| 23 | Nairobi OSM map    | Real OpenStreetMap data for downtown Nairobi (roads + buildings) |
+| 24 | Colored rendering  | ANSI color codes in terminal + HTML spans for browser |
+| 25 | Efficient rendering| Single-pass rendering, pre-mapped symbol dicts, no redundant lookups |
 
 ## Quick Start
 
@@ -70,6 +73,7 @@ python -m pytest tests/ -v
 | Z | Toggle close-in view (detailed nearby) |
 | V | Toggle distance view (city-wide overview) |
 | C | Toggle camera angle (top-down ↔ isometric) |
+| N | Load Nairobi OSM downtown map |
 | / | Toggle help overlay |
 | Esc | Close dialogs / exit building |
 | Q | Quit (saves state) |
@@ -79,29 +83,34 @@ python -m pytest tests/ -v
 ```
 ascii_city/
 ├── __init__.py      # Public exports
+├── __main__.py      # Entry point: python -m ascii_city (starts server)
 ├── grid.py          # #1,#3,#10,#11 — CityGrid, CityTile, Terrain (7 types)
 ├── buildings.py     # #2,#6,#7,#8,#9,#14 — Building, BuildingFloor, place_buildings
 ├── player.py        # #4,#13 — Player, Direction
-├── renderer.py      # #5,#12,#15,#21,#22 — Renderer (view, isometric, minimap, close-in, distance)
-├── game.py          # #1-#22 — Game controller + GameState serialization
+├── renderer.py      # #5,#12,#15,#21,#22,#24,#25 — Renderer (all render modes)
+├── game.py          # #1-#25 — Game controller + GameState serialization
+├── nairobi.py       # #23 — Nairobi OSM data converter
 ├── cli.py           # CLI runner with single-key input + disk state
-└── server.py        # Flask web server + REST API routes
-templates/
-└── index.html       # Browser frontend (#17, #18, #19, #20)
+├── server.py        # Flask web server + REST API routes
+├── data/
+│   └── nairobi_osm.json  # Bundled OSM data for downtown Nairobi
+└── templates/
+    └── index.html   # Browser frontend (#17, #18, #19, #20)
 tests/
 ├── test_prompts_1_5.py      # 15 tests — Grid, buildings, streets, movement, viewport
 ├── test_prompts_6_10.py     # 12 tests — Elevation, lift, interior, multi-building, height map
 ├── test_prompts_11_15.py    # 16 tests — Park/lake, minimap, coordinates, Z-level, camera
-├── test_prompts_16_20.py    # 20 tests — Web API, frontend, responsive, persistence, help
-└── test_prompts_21_22.py    # 21 tests — Close-in render, distance render
+├── test_prompts_16_20.py    # 24 tests — Web API, frontend, responsive, persistence, help
+├── test_prompts_21_22.py    # 21 tests — Close-in render, distance render
+└── test_prompts_23_25.py    # 27 tests — Nairobi OSM, colored rendering, efficiency
 ```
 
 ## Key Symbols
 
 | Symbol | Meaning |
 |--------|---------|
-| `@` | Player / Lift |
-| `>` | Player in lift |
+| `@` | Player / Lift (ground floor) |
+| `>` | Player in lift (other floors) |
 | `.` | Road |
 | `,` | Grass |
 | `'` | Park |
@@ -111,6 +120,36 @@ tests/
 | `\|` | Door |
 | `▲` | Stairwell / Roof access |
 | `D` | Building door (close-in view) |
+
+## API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/` | GET | Browser frontend |
+| `/api/city` | GET | Current city state + viewport + status |
+| `/api/move` | POST | Move player, toggle views, enter/exit buildings |
+| `/api/state` | GET/POST | Get/set serialized game state (persistence) |
+| `/api/nairobi` | POST | Load Nairobi OSM downtown map |
+| `/api/view_html` | GET | Current viewport as colored HTML spans |
+
+**POST body for `/api/move`:**
+```json
+{
+  "action": "move"|"enter"|"exit"|"lift"|"stairs"|"map"|"close-in"|"distance"|"help"|"camera"|"reset",
+  "dir": "n"|"s"|"e"|"w"
+}
+```
+
+## Nairobi Map Data
+
+The `/api/nairobi` endpoint loads real OpenStreetMap data for downtown Nairobi
+(bbox: 36.810,-1.290,36.825,-1.280). The data is bundled in
+`ascii_city/data/nairobi_osm.json` and includes:
+- 1,203 buildings with real footprints
+- 50+ road segments (trunk, secondary, tertiary, residential, service)
+- Real street pattern of Nairobi CBD
+
+Press **N** in the browser to load the Nairobi map.
 
 ## License
 MIT

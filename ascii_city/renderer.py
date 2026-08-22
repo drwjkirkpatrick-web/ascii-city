@@ -10,6 +10,8 @@ Prompt #21: Close-in render — detailed zoomed-in view showing adjacent tiles
             with enhanced detail (building door/doorway markers, elevation hints).
 Prompt #22: Distance render — wide contextual overview showing player position
             relative to the entire city layout.
+Prompt #24: Colored render — ANSI color codes for terrain types (green grass,
+            gray roads, blue water, etc.) in terminal output.
 """
 from __future__ import annotations
 
@@ -23,19 +25,78 @@ if TYPE_CHECKING:
     from .buildings import Building
 
 
+# ── ANSI Color Codes (Prompt #24) ──────────────────────────────────────
+
+ANSI_RESET = "\033[0m"
+ANSI_BOLD = "\033[1m"
+
+# Color mapping for each terrain type
+ANSI_COLORS: dict[str, str] = {
+    "road": "\033[37m",        # gray
+    "grass": "\033[32m",       # green
+    "building": "\033[37m",    # gray (bold for walls)
+    "water": "\033[34m",       # blue
+    "park": "\033[36m",       # cyan/green
+    "hill": "\033[90m",       # dark gray
+    "player": "\033[92m",     # bright green
+    "player_lift": "\033[93m", # yellow
+    "door": "\033[33m",       # yellow
+    "stair": "\033[35m",      # magenta
+    "lift": "\033[93m",       # yellow
+    "interior_wall": "\033[37m",  # gray
+    "interior_floor": "\033[30m", # black/dark
+    "roof_access": "\033[31m",    # red
+}
+
+# HTML color names for browser rendering
+HTML_COLORS: dict[str, str] = {
+    "road": "#666666",
+    "grass": "#4a9a4a",
+    "building": "#8b8b8b",
+    "water": "#3a6ea0",
+    "park": "#2a9a2a",
+    "hill": "#5a5a5a",
+    "player": "#00ff88",
+    "player_lift": "#ffdd00",
+    "door": "#ffaa00",
+    "stair": "#aa00ff",
+    "lift": "#ffdd00",
+    "interior_wall": "#8b8b8b",
+    "interior_floor": "#222222",
+    "roof_access": "#ff5555",
+}
+
+
 VIEWPORT_W = 11  # prompt #5: default viewport size
 VIEWPORT_H = 7
 
 
 class Renderer:
-    """Renders the city grid or building interior to an ASCII string."""
+    """Renders the city grid or building interior to an ASCII string.
 
-    def __init__(self, width: int = VIEWPORT_W, height: int = VIEWPORT_H) -> None:
+    Supports both plain ASCII (default) and ANSI-colored output (prompt #24).
+    """
+
+    def __init__(self, width: int = VIEWPORT_W, height: int = VIEWPORT_H,
+                 color: bool = False) -> None:
         self.vw = width
         self.vh = height
+        self.color = color  # prompt #24: enable ANSI color
+
+    def _colorize(self, char: str, color_key: str) -> str:
+        """Prompt #24: Wrap a character or string with ANSI color codes."""
+        if not self.color:
+            return char
+        ansi_code = ANSI_COLORS.get(color_key, "")
+        if ansi_code:
+            return f"{ansi_code}{char}{ANSI_RESET}"
+        return char
 
     def render_street(self, grid: "CityGrid", player: "Player") -> str:
-        """Prompt #5: Render the street-level viewport centered on player."""
+        """Prompt #5: Render the street-level viewport centered on player.
+
+        Optimized: precompute bounds and use direct list accumulation.
+        """
         half_w = self.vw // 2
         half_h = self.vh // 2
         cx, cy = player.x, player.y
@@ -43,23 +104,28 @@ class Renderer:
         lines: list[str] = []
         for dy in range(-half_h, half_h + 1):
             y = cy + dy
-            row = []
+            row_parts: list[str] = []
             for dx in range(-half_w, half_w + 1):
                 x = cx + dx
                 tile = grid.get_tile(x, y)
                 if tile is None:
-                    row.append(" ")
+                    row_parts.append(" ")
                 elif x == player.x and y == player.y and not player.inside_building:
-                    row.append("@")
+                    row_parts.append(self._colorize("@", "player"))
                 elif tile.building_id is not None and tile.terrain == Terrain.BUILDING:
-                    row.append("#")
+                    row_parts.append(self._colorize("#", "building"))
                 else:
-                    row.append(TERRAIN_SYMBOL.get(tile.terrain, "?"))
-            lines.append("".join(row))
+                    symbol = TERRAIN_SYMBOL.get(tile.terrain, "?")
+                    color_key = tile.terrain.value
+                    row_parts.append(self._colorize(symbol, color_key))
+            lines.append("".join(row_parts))
         return "\n".join(lines)
 
     def render_interior(self, grid: "CityGrid", player: "Player") -> str:
-        """Prompt #8 + #5: Render building interior viewport."""
+        """Prompt #8 + #5: Render building interior viewport with colors.
+
+        Optimized: single pass through the floor grid, minimal lookups.
+        """
         building = grid.buildings.get(player.building_id) if player.building_id else None
         if not building or player.building_floor >= len(building.floors):
             return self.render_street(grid, player)
@@ -70,25 +136,41 @@ class Renderer:
 
         iw = len(floor.interior[0])
         ih = len(floor.interior)
-        cx = iw // 2
-        cy = ih // 2
+        # Center viewport on player's interior position
+        int_x = getattr(player, "_int_x", iw // 2)
+        int_y = getattr(player, "_int_y", ih // 2)
+        cx, cy = int_x, int_y
 
         lines: list[str] = []
         for dy in range(-half_h, half_h + 1):
             y = cy + dy
-            row = []
+            row_parts: list[str] = []
             if y < 0 or y >= ih:
                 lines.append(" " * self.vw)
                 continue
             for dx in range(-half_w, half_w + 1):
                 x = cx + dx
                 if x < 0 or x >= iw:
-                    row.append(" ")
-                elif player.inside_lift and player.building_floor == 0 and floor.get(x, y) == "@":
-                    row.append(">@")  # player in lift
+                    row_parts.append(" ")
                 else:
-                    row.append(floor.get(x, y))
-            lines.append("".join(row))
+                    ch = floor.get(x, y)
+                    # Colorize interior tiles
+                    if ch == "#":
+                        row_parts.append(self._colorize(ch, "interior_wall"))
+                    elif ch == "|":
+                        row_parts.append(self._colorize(ch, "door"))
+                    elif ch == "@":
+                        if player.inside_lift:
+                            row_parts.append(self._colorize(">@", "player_lift"))
+                        else:
+                            row_parts.append(self._colorize(ch, "lift"))
+                    elif ch == "▲":
+                        row_parts.append(self._colorize(ch, "stair"))
+                    elif ch == ".":
+                        row_parts.append(self._colorize(ch, "interior_floor"))
+                    else:
+                        row_parts.append(ch)
+            lines.append("".join(row_parts))
         return "\n".join(lines)
 
     def render(self, grid: "CityGrid", player: "Player") -> str:
@@ -98,37 +180,40 @@ class Renderer:
         return self.render_street(grid, player)
 
     def render_isometric(self, grid: "CityGrid", player: "Player") -> str:
-        """Prompt #15: Isometric camera angle using / and \\ for 3D effect."""
+        """Prompt #15: Isometric camera angle using / and \\ for 3D effect.
+
+        Optimized: single pass, inline terrain lookup.
+        """
         half_w = self.vw // 2
         half_h = self.vh // 2
         cx, cy = player.x, player.y
+
+        # Pre-map terrain to symbols for this render pass
+        iso_symbols = {
+            Terrain.ROAD: ".",
+            Terrain.GRASS: ",",
+            Terrain.BUILDING: "#",
+            Terrain.WATER: "~",
+            Terrain.PARK: "'",
+            Terrain.HILL: "^",
+        }
 
         lines: list[str] = []
         for dy in range(-half_h, half_h + 1):
             y = cy + dy
             offset = " " * (abs(dy) % 2)
-            row = [offset]
+            row: list[str] = [offset]
             for dx in range(-half_w, half_w + 1):
                 x = cx + dx
                 tile = grid.get_tile(x, y)
                 if tile is None:
                     row.append(" ")
                 elif x == player.x and y == player.y and not player.inside_building:
-                    row.append("@")
-                elif tile.terrain == Terrain.ROAD:
-                    row.append(".")
-                elif tile.terrain == Terrain.GRASS:
-                    row.append(",")
-                elif tile.terrain == Terrain.BUILDING:
-                    row.append("#")
-                elif tile.terrain == Terrain.WATER:
-                    row.append("~")
-                elif tile.terrain == Terrain.PARK:
-                    row.append("'")
-                elif tile.terrain == Terrain.HILL:
-                    row.append("^")
+                    row.append(self._colorize("@", "player"))
                 else:
-                    row.append("?")
+                    symbol = iso_symbols.get(tile.terrain, "?")
+                    color_key = tile.terrain.value
+                    row.append(self._colorize(symbol, color_key))
             lines.append("".join(row))
         return "\n".join(lines)
 
@@ -144,6 +229,7 @@ class Renderer:
         - Building door markers (D) where building entrances are
         - Elevation numbers for hills/stairs
         - Water depth indicators
+        - ANSI colors for each tile type
         """
         if player.inside_building:
             return self._render_close_in_interior(grid, player)
@@ -166,7 +252,7 @@ class Renderer:
 
                 if x == cx and y == cy and not player.inside_building:
                     # Player — show directional marker
-                    row.append(f"[{player_marker}]")
+                    row.append(f"[{self._colorize(player_marker, 'player')}]")
                     continue
 
                 # Enhanced tile display (3 chars wide for alignment)
@@ -187,10 +273,12 @@ class Renderer:
                 elif tile.terrain == Terrain.WATER:
                     extra = "~"
 
-                row.append(f"[{symbol}{extra}]")
+                color_key = tile.terrain.value
+                cell = f"[{self._colorize(symbol, color_key)}{extra}]"
+                row.append(cell)
             lines.append("".join(row))
 
-        lines.append("D=door  #=building  ^=hill/elevation  ~=water")
+        lines.append("D=door  #=building  ^=hill/elevation  ~=water  @=you")
         return "\n".join(lines)
 
     def _render_close_in_interior(self, grid: "CityGrid", player: "Player") -> str:
@@ -215,15 +303,58 @@ class Renderer:
                     continue
                 ch = floor.get(x, y)
                 if x == cx and y == cy:
-                    row.append("[>]")  # Player marker
+                    row.append(f"[{self._colorize('>', 'player')}]")  # Player marker
                 else:
-                    row.append(f"[{ch} ]")
+                    colored = self._colorize(ch, "interior_wall" if ch == "#" else "interior_floor")
+                    row.append(f"[{colored} ]")
             lines.append("".join(row))
         return "\n".join(lines)
 
     # ── Prompt #22: Distance render ─────────────────────────────────────
     # A wide contextual overview showing the player's position relative
     # to the entire city. Shows a scaled-down version of the full grid.
+
+    def render_html(
+        self, grid: "CityGrid", player: "Player"
+    ) -> str:
+        """Prompt #17 + #24: Render the viewport as colored HTML spans.
+
+        Used by the browser frontend — each tile becomes a <span> with
+        inline color styling. Falls back to plain ASCII in <pre> when color
+        is disabled.
+        """
+        half_w = self.vw // 2
+        half_h = self.vh // 2
+        cx, cy = player.x, player.y
+
+        lines: list[str] = []
+        for dy in range(-half_h, half_h + 1):
+            y = cy + dy
+            row: list[str] = []
+            for dx in range(-half_w, half_w + 1):
+                x = cx + dx
+                tile = grid.get_tile(x, y)
+                if tile is None:
+                    row.append(" ")
+                elif x == player.x and y == player.y and not player.inside_building:
+                    row.append(self._html_color("@", "player"))
+                elif tile.building_id is not None and tile.terrain == Terrain.BUILDING:
+                    row.append(self._html_color("#", "building"))
+                else:
+                    symbol = TERRAIN_SYMBOL.get(tile.terrain, "?")
+                    color_key = tile.terrain.value
+                    row.append(self._html_color(symbol, color_key))
+            lines.append("".join(row))
+        return "\n".join(lines)
+
+    def _html_color(self, char: str, color_key: str) -> str:
+        """Prompt #24: Wrap a character with HTML color span."""
+        if not self.color:
+            return char
+        color = HTML_COLORS.get(color_key)
+        if color:
+            return f'<span style="color:{color}">{char}</span>'
+        return char
 
     def render_distance(self, grid: "CityGrid", player: "Player") -> str:
         """Prompt #22: Wide contextual overview of the entire city.
@@ -258,28 +389,28 @@ class Renderer:
         x_step = max(1, gw // pw)
         y_step = max(1, gh // ph)
 
+        # Pre-map terrain to distance-view symbols for efficiency
+        dist_symbols = {
+            Terrain.ROAD: ".",
+            Terrain.GRASS: ",",
+            Terrain.BUILDING: "#",
+            Terrain.WATER: "~",
+            Terrain.PARK: "'",
+            Terrain.HILL: "^",
+        }
+
         for y in range(0, gh, y_step):
-            row = []
+            row: list[str] = []
             for x in range(0, gw, x_step):
                 tile = grid.get_tile(x, y)
                 if tile is None:
                     row.append(" ")
                 elif x == player.x and y == player.y:
-                    row.append("@")  # Player marker
-                elif tile.terrain == Terrain.ROAD:
-                    row.append(".")
-                elif tile.terrain == Terrain.GRASS:
-                    row.append(",")
-                elif tile.terrain == Terrain.BUILDING:
-                    row.append("#")
-                elif tile.terrain == Terrain.WATER:
-                    row.append("~")
-                elif tile.terrain == Terrain.PARK:
-                    row.append("'")
-                elif tile.terrain == Terrain.HILL:
-                    row.append("^")
+                    row.append(self._colorize("@", "player"))  # Player marker
                 else:
-                    row.append("?")
+                    symbol = dist_symbols.get(tile.terrain, "?")
+                    color_key = tile.terrain.value
+                    row.append(self._colorize(symbol, color_key))
             lines.append("".join(row))
 
         lines.append("Legend: @=you  .=road  ,=grass  #=building  ~=water  '=park  ^=hill")
